@@ -44,15 +44,15 @@
                                 <div class="card auth-card bg-secondary h-100 border-0 shadow-none d-none d-sm-block mb-0">
                                     <div class="card-body py-5 d-flex justify-content-between flex-column">
                                         <div class="text-center">
-                                            <h3 class="text-white">Start your journey with us.</h3>
-                                            <p class="text-white opacity-75 fs-base">Commerce, shopping and logistics — one platform.</p>
+                                            <h3 class="text-white">{{ __('Start your journey with us.') }}</h3>
+                                            <p class="text-white opacity-75 fs-base">{{ __('Commerce, shopping and logistics — one platform.') }}</p>
                                         </div>
                         
                                         <div class="auth-effect-main my-5 position-relative rounded-circle d-flex align-items-center justify-content-center mx-auto">
                                             <div class="effect-circle-1 position-relative mx-auto rounded-circle d-flex align-items-center justify-content-center">
                                                 <div class="effect-circle-2 position-relative mx-auto rounded-circle d-flex align-items-center justify-content-center">
                                                     <div class="effect-circle-3 mx-auto rounded-circle position-relative text-white fs-4xl d-flex align-items-center justify-content-center">
-                                                        Welcome to <span class="text-primary ms-1">{{ config('app.name') }}</span>
+                                                        {{ __('Welcome to') }} <span class="text-primary ms-1">{{ config('app.name') }}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -108,8 +108,8 @@
                                 <div class="card mb-0 border-0 shadow-none mb-0">
                                     <div class="card-body p-sm-5 m-lg-4">
                                         <div class="text-center">
-                                            <h5 class="fs-3xl">Create new password</h5>
-                                            <p class="text-muted mb-5">Your new password must be different from previous used password.</p>
+                                            <h5 class="fs-3xl">{{ __('Create new password') }}</h5>
+                                            <p class="text-muted mb-5">{{ __('Your new password must be different from previous used password.') }}</p>
                                         </div>
 
                                         <div class="p-2">
@@ -117,9 +117,9 @@
                                                     @csrf
                             
                                                 <div class="mb-3">
-                                                    <label class="form-label" for="password-input">Password</label>
+                                                    <label class="form-label" for="password-input">{{ __('Password') }}</label>
                                                     <div class="position-relative auth-pass-inputgroup">
-                                                        <input type="password" class="form-control pe-5 password-input @error('password') is-invalid @enderror" onpaste="return false" placeholder="Enter password" name="password" id="password-input" aria-describedby="passwordInput" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}" autocomplete="new-password" required>
+                                                        <input type="password" class="form-control pe-5 password-input @error('password') is-invalid @enderror" onpaste="return false" placeholder="{{ __('Enter password') }}" name="password" id="password-input" aria-describedby="passwordInput" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}" autocomplete="new-password" required>
                                                         <button class="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon" type="button" id="password-addon"><i class="ri-eye-fill align-middle"></i></button>
                                                         @error('password')
                                                             <span class="invalid-feedback" role="alert">
@@ -127,13 +127,13 @@
                                                             </span>
                                                         @enderror
                                                     </div>
-                                                    <div id="passwordInput" class="form-text">Your password must be 8-20 characters long.</div>
+                                                    <div id="passwordInput" class="form-text">{{ __('Your password must be 8-20 characters long.') }}</div>
                                                 </div>
 
                                                 <div class="mb-3">
-                                                    <label class="form-label" for="confirm-password-input">Confirm Password</label>
+                                                    <label class="form-label" for="confirm-password-input">{{ __('Confirm Password') }}</label>
                                                     <div class="position-relative auth-pass-inputgroup mb-3">
-                                                        <input type="password" class="form-control pe-5 password-input" onpaste="return false" placeholder="Confirm password" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}" id="confirm-password-input" name="password_confirmation" required autocomplete="new-password">
+                                                        <input type="password" class="form-control pe-5 password-input" onpaste="return false" placeholder="{{ __('Confirm password') }}" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}" id="confirm-password-input" name="password_confirmation" required autocomplete="new-password">
                                                         <button class="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon" type="button"><i class="ri-eye-fill align-middle"></i></button>
                                                     </div>
                                                 </div>
@@ -148,17 +148,17 @@
 
                                                 <div class="form-check form-check-primary">
                                                     <input class="form-check-input" type="checkbox" value="" id="auth-remember-check">
-                                                    <label class="form-check-label" for="auth-remember-check">Remember me</label>
+                                                    <label class="form-check-label" for="auth-remember-check">{{ __('Remember me') }}</label>
                                                 </div>
 
                                                 <div class="mt-4">
-                                                    <button class="btn btn-primary w-100" type="submit">Reset Password</button>
+                                                    <button class="btn btn-primary w-100" type="submit">{{ __('Reset Password') }}</button>
                                                 </div>
 
                                             </form>
                                         </div>
                                         <div class="mt-4 text-center">
-                                            <p class="mb-0">Wait, I remember my password... <a href="{{ route('login') }}" class="fw-semibold text-primary text-decoration-underline"> Click here </a> </p>
+                                            <p class="mb-0">{{ __('Wait, I remember my password...') }} <a href="{{ route('login') }}" class="fw-semibold text-primary text-decoration-underline"> {{ __('Click here') }} </a> </p>
                                         </div>
                                     </div><!-- end card body -->
                                 </div><!-- end card -->

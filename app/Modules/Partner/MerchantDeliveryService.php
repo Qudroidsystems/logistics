@@ -51,7 +51,7 @@ class MerchantDeliveryService
     public function quote(object $client, array $d): array
     {
         $merchant = $this->merchant($client);
-        $d = $this->normalise($d);
+        $d = $this->normalise($this->withStock($merchant, $d));
         $route = $this->routes->estimate($d['pickup']['lat'], $d['pickup']['lng'], $d['dropoff']['lat'], $d['dropoff']['lng']);
 
         $best = null;
@@ -76,7 +76,7 @@ class MerchantDeliveryService
     public function options(object $client, array $d): array
     {
         $merchant = $this->merchant($client);
-        $d = $this->normalise($d, false);
+        $d = $this->normalise($this->withStock($merchant, $d), false);
         $route = $this->routes->estimate($d['pickup']['lat'], $d['pickup']['lng'], $d['dropoff']['lat'], $d['dropoff']['lng']);
         $branding = DB::table('merchant_branding')->where('merchant_id', $merchant->id)->first();
         $showProvider = (bool) ($branding->show_provider_name ?? true);
@@ -331,6 +331,7 @@ class MerchantDeliveryService
     public function create(object $client, array $d): array
     {
         $merchant = $this->merchant($client);
+        $d = $this->withStock($merchant, $d);
         $dupe = DB::table('agreements')->where('merchant_id', $merchant->id)->whereRaw("terms->>'external_order_id' = ?", [$d['external_order_id']])->first();
         if ($dupe) {
             return $this->present($dupe, null);
@@ -375,13 +376,19 @@ class MerchantDeliveryService
                     'external_order_id' => $d['external_order_id'], 'pickup' => $d['pickup'], 'dropoff' => $d['dropoff'],
                     'packages' => $d['packages'] ?? [], 'vehicle_type_id' => $d['vehicle_type_id'] ?? null, 'quote_id' => $q['quote_id'],
                     'verification' => VerificationPolicy::agree($d['verification'] ?? null, app(VerificationPolicy::class)->forProvider((int) $q['operator_id'], (int) $d['service_type_id'])),
-                ] + array_filter(['own_delivery' => $own ?: null, 'return_of' => $d['return_of'] ?? null, 'return_reason' => $d['return_reason'] ?? null, 'cod_amount' => (int) ($d['cod_amount'] ?? 0) ?: null,
+                ] + array_filter(['warehouse' => ! empty($d['_stock']) ? $d['_stock']['warehouse']->code : null,
+                    'stock_items' => ! empty($d['_stock']) ? array_map(fn ($l) => ['sku' => $l['sku'], 'qty' => $l['qty']], $d['_stock']['lines']) : null,
+                    'own_delivery' => $own ?: null, 'return_of' => $d['return_of'] ?? null, 'return_reason' => $d['return_reason'] ?? null, 'cod_amount' => (int) ($d['cod_amount'] ?? 0) ?: null,
                     // The receiver pays the delivery fee to the rider at the door.
                     'fee_payer' => $feePayer === 'receiver' ? 'receiver' : null, 'fee_on_delivery' => $feePayer === 'receiver' ? (int) $q['total'] : null]),
                 'price' => $q['total'], 'distance_m' => $q['route']['distance_m'],
                 'service_type_id' => $d['service_type_id'], 'city_id' => $d['city_id'],
             ], $owner);
             DB::table('agreements')->where('id', $id)->update(['merchant_id' => $merchant->id, 'is_test' => $client->environment !== 'live']);
+            // Shipping from warehouse stock: hold the units now, so a shortage stops the booking.
+            if (! empty($d['_stock'])) {
+                app(\App\Modules\Warehouse\InventoryService::class)->reserve($id, (int) $d['_stock']['warehouse']->id, $d['_stock']['lines'], $d['external_order_id']);
+            }
             // The merchant's contract with the platform pre-authorises provider terms, so both sides sign now.
             $v = (int) DB::table('agreements')->where('id', $id)->value('terms_version');
             $this->agreements->accept($id, 'customer', $v);
@@ -611,9 +618,34 @@ class MerchantDeliveryService
         ];
     }
 
+    /**
+     * "warehouse" + "items": ship the merchant's own stock from one of the company's warehouses. The pickup becomes
+     * the warehouse (unless one is given) and the weight comes from the items.
+     */
+    private function withStock(object $merchant, array $d): array
+    {
+        if (empty($d['warehouse'])) {
+            return $d;
+        }
+        $stock = app(\App\Modules\Warehouse\InventoryService::class)->resolve((string) $d['warehouse'], (int) $merchant->id, (array) ($d['items'] ?? []));
+        $w = $stock['warehouse'];
+        $d['pickup'] = ($d['pickup'] ?? null) ?: ['line1' => $w->line1, 'lat' => (float) $w->lat, 'lng' => (float) $w->lng,
+            'contact_name' => $w->contact_name ?: $w->name, 'contact_phone' => $w->contact_phone];
+        if (empty($d['weight_g']) && $stock['weight_g']) {
+            $d['weight_g'] = $stock['weight_g'];
+        }
+        $d['_stock'] = $stock;
+
+        return $d;
+    }
+
     private function merchant(object $client): object
     {
         $m = $client->merchant_id ? DB::table('merchants')->find($client->merchant_id) : null;
+        // A shop that signed up itself can test with sandbox keys while staff check it.
+        if ($m && $m->status === 'pending' && $client->environment !== 'live') {
+            return $m;
+        }
         if (! $m || $m->status !== 'verified') {
             throw new RuntimeException('Merchant is not verified.');
         }

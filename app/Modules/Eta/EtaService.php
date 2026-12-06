@@ -74,6 +74,11 @@ class EtaService
         $setOff = $travelling && $row && ! $row->promised_at;
         if (! $row || $setOff || $moved >= self::RECALC_MOVE_M || $age >= self::RECALC_AGE_S) {
             $r = $this->routing->route($lat, $lng, (float) $stop->lat, (float) $stop->lng, $profile);
+            $firstPromise = $travelling && (! $row || ! $row->promised_at);
+            // Learned correction: how real trips in this city, on this vehicle, at this time of week compare with road time.
+            $factor = $r['provider'] === 'straight' ? 1.0 : app(EtaLearner::class)->factorFor(EtaLearner::cityFor((int) $stop->id), $profile);
+            $roadS = (int) $r['duration_s'];
+            $r['duration_s'] = (int) round($roadS * $factor);
             $due = $row && $travelling && ! $setOff ? $row->due_at : $now->addSeconds($r['duration_s'])->toIso8601String();
             // The first time shown once the rider is on the way; it never moves, so on-time rates are measured against it.
             $promised = $row->promised_at ?? ($travelling ? $due : null);
@@ -84,6 +89,13 @@ class EtaService
                 'promised_at' => $promised ? CarbonImmutable::parse($promised)->toIso8601String() : null,
             ]], ['stop_id'], ['duration_s', 'distance_m', 'provider', 'from_lat', 'from_lng', 'gps_at', 'computed_at', 'due_at', 'promised_at']);
             $row = DB::table('stop_etas')->where('stop_id', $stop->id)->first();
+            // The estimate at set-off is what the model learns from once the rider arrives.
+            if ($firstPromise) {
+                try {
+                    app(EtaLearner::class)->record($shipmentId, (int) $stop->id, $roadS, (string) $r['provider'], $profile, $factor, EtaLearner::cityFor((int) $stop->id));
+                } catch (\Throwable) {
+                }
+            }
         }
 
         // Time already spent since the estimate was made comes off it, so a rider stuck between pings counts down.

@@ -3,7 +3,8 @@
 @section('content')
 <div class="main-content"><div class="page-content"><div class="container-fluid">
     <x-cb.hero :title="$ticket->subject ?: 'Help request'" icon="ri-customer-service-2-line" :subtitle="$ticket->number.' · '.\App\Modules\Support\SupportService::customerStatus($ticket->status)" :back="route('account.help')" back-label="Help">
-        @if($ticket->shipment)<x-slot:pills><span class="cb-meta-pill"><a class="text-reset" href="{{ route('account.order', $ticket->shipment) }}">Order {{ $ticket->order_number }}</a></span></x-slot:pills>@endif
+        @if($ticket->shipment)<x-slot:pills><span class="cb-meta-pill"><a class="text-reset" href="{{ route('account.order', $ticket->shipment) }}">Order {{ $ticket->order_number }}</a></span></x-slot:pills>
+        @endif
     </x-cb.hero>
     @include('account._flash')
     <div class="row justify-content-center"><div class="col-xl-7 col-lg-9">

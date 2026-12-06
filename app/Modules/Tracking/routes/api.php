@@ -32,6 +32,10 @@ Route::middleware(['auth:sanctum'])->prefix('v1')->group(function () {
         Route::post('/jobs/{shipment}/issue', [DriverWorkController::class, 'issue']);
         Route::post('/jobs/{shipment}/fail', [DriverWorkController::class, 'fail']);
         Route::get('/earnings', [DriverWorkController::class, 'earnings']);
+        Route::get('/statements/{week}', [DriverWorkController::class, 'statement']);
+        Route::get('/rewards', [DriverWorkController::class, 'rewards']);
+        Route::get('/fuel', [DriverWorkController::class, 'fuel']);
+        Route::post('/fuel', [DriverWorkController::class, 'logFuel'])->middleware('throttle:20,1');
         Route::get('/packages/lookup', [DriverWorkController::class, 'package'])->middleware('throttle:60,1');
         Route::post('/location', [DriverJobController::class, 'location']);
         Route::post('/stops/{stop}/complete', [DriverJobController::class, 'completeStop']);
@@ -47,6 +51,7 @@ Route::middleware(['auth:sanctum'])->prefix('v1')->group(function () {
     Route::prefix('customer')->group(function () {
         Route::get('/orders', [OrdersController::class, 'index']);
         Route::get('/orders/{shipment}', [OrdersController::class, 'show']);
+        Route::post('/shipments/{shipment}/release', [OrdersController::class, 'release'])->middleware('throttle:10,1');
         Route::get('/shipments/{shipment}/delivery-code', [TrackingController::class, 'deliveryCode']);
         Route::post('/shipments/{shipment}/delivery-code', [TrackingController::class, 'newDeliveryCode'])->middleware('throttle:6,60');
         Route::get('/shipments/{shipment}/chat', [ChatController::class, 'show']);

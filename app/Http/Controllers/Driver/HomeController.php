@@ -30,6 +30,7 @@ class HomeController extends Controller
         return view('driver.home', [
             'd' => $d, 'offers' => $this->drivers->offers($d->id), 'jobs' => $this->drivers->jobs($d->id),
             'handle' => app(\App\Modules\Directory\DirectoryService::class)->ensureDriverHandle((int) $d->id),
+            'rewards' => app(\App\Modules\Drivers\RewardsService::class)->forDriver((int) $d->id),
             'pagetitle' => 'Driver',
         ]);
     }
@@ -162,7 +163,17 @@ class HomeController extends Controller
     {
         $d = $this->driver($request);
 
-        return view('driver.history', ['rows' => $this->drivers->history($d->id, 50), 'earn' => $this->drivers->earnings($d->id), 'pagetitle' => 'Past jobs']);
+        return view('driver.history', ['rows' => $this->drivers->history($d->id, 50), 'earn' => $this->drivers->earnings($d->id),
+            'weeks' => app(\App\Modules\Drivers\DriverStatements::class)->recent((int) $d->id), 'pagetitle' => 'Past jobs']);
+    }
+
+    /** A week's statement, printable. */
+    public function statement(Request $request, string $week)
+    {
+        $d = $this->driver($request);
+
+        return view('driver.statement', ['s' => app(\App\Modules\Drivers\DriverStatements::class)->build((int) $d->id, $week),
+            'name' => $request->user()->name, 'pagetitle' => 'Weekly statement']);
     }
 
     // ----------------------------------------------------------------

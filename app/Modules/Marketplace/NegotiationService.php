@@ -27,6 +27,7 @@ class NegotiationService
     /** @param array $d type, service_type_id, city_id, pickup{line1,lat,lng,..}, dropoff{..}, packages[], budget_min/max, needed_by, visibility, operator_ids[], errand{list,market_id,budget_cap,substitution_policy} */
     public function createRequest(int $customerId, array $d, bool $isTest = false): int
     {
+        \App\Support\Cash::check((int) ($d['cod_amount'] ?? 0) + (int) collect($d['packages'] ?? [])->sum(fn ($p) => (int) ($p['cod_amount'] ?? 0)));
         $extra = \App\Modules\Booking\StopList::cleanExtra($d['stops'] ?? []);
         $route = $extra
             ? app(\App\Modules\Booking\StopList::class)->route(\App\Modules\Booking\StopList::ordered(['pickup' => $d['pickup'], 'extra' => $extra, 'dropoff' => $d['dropoff']]))

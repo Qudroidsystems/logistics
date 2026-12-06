@@ -10,7 +10,7 @@
 <p class="muted" style="margin:0">{{ config('app.name') }} for developers</p>
 <h1>Partner API</h1>
 <p>Book and track deliveries from your own shop or marketplace. You send us the pickup, drop-off and parcel details; we price it with the best available delivery provider, take payment, assign a driver and tell you what happens through signed webhooks.</p>
-<nav><a href="#auth">Authentication</a><a href="#me">Who am I</a><a href="#quote">Quote</a><a href="#create">Create a delivery</a><a href="#cancel">Cancel</a><a href="#failed">Failed deliveries</a><a href="#webhooks">Webhooks</a><a href="#errors">Errors</a></nav>
+<nav><a href="#auth">Authentication</a><a href="#me">Who am I</a><a href="#quote">Quote</a><a href="#create">Create a delivery</a><a href="#stock">From stock</a><a href="#cancel">Cancel</a><a href="#failed">Failed deliveries</a><a href="#webhooks">Webhooks</a><a href="#errors">Errors</a></nav>
 
 <h2 id="auth">Authentication</h2>
 <p>Every request carries your API key as a bearer token. Keys are issued to verified merchants by {{ config('app.name') }} staff and look like <code>lgk_live_ab12cd34.&lt;secret&gt;</code>. The secret part is shown once, so store it safely; if it leaks, ask us to revoke it and issue another.</p>
@@ -64,6 +64,17 @@
   "failed_delivery_terms": { ... }
 }</code></pre>
 <p><code>tracking_url</code> is a live map page you can link your customer to. It needs no login.</p>
+
+<h2 id="stock">Ship from warehouse stock</h2>
+<p>If we hold your goods in one of our warehouses, send <code>warehouse</code> (its code, e.g. <code>"LAG1"</code>) and <code>items</code> instead of a <code>pickup</code>. The pickup becomes the warehouse and the weight comes from the items. Works on <code>/quotes</code>, <code>/quotes/options</code> and <code>/deliveries</code>.</p>
+<pre><code>{
+  "external_order_id": "SHOP-1042",
+  "warehouse": "LAG1",
+  "items": [{"sku": "TEE-BLK-M", "qty": 2}, {"sku": "MUG-01", "qty": 1}],
+  "dropoff": {"line1": "...", "lat": 6.45, "lng": 3.39, "contact_name": "Ada", "contact_phone": "0803..."}
+}</code></pre>
+<p>Creating the delivery holds the units straight away; if any SKU is short you get a <code>422</code> and nothing is booked. The units leave stock when the driver collects the parcel, and are given back if the delivery is cancelled or left unpaid for a day.</p>
+<p><span class="tag">GET</span><code>/inventory</code> &nbsp; scope <code>deliveries</code> &nbsp; (optional <code>?sku=</code>) lists your stock by SKU: <code>available</code> in total and per warehouse, with <code>on_hand</code> and <code>reserved</code>.</p>
 
 <h2 id="cancel">Cancel a delivery</h2>
 <p><span class="tag">POST</span><code>/deliveries/{external_order_id}/cancel</code> &nbsp; scope <code>deliveries</code></p>

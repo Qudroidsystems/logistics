@@ -74,6 +74,12 @@ class RoutingEngine
     }
 
     /** Which routing profile a vehicle type uses. Cycles and motorbikes are routed on the bike network when one is configured. */
+    /** Whether answers from $provider take live traffic into account (Google or Mapbox with the traffic setting on). */
+    public static function trafficAware(string $provider): bool
+    {
+        return ($provider === 'google' && config('routing.google.traffic')) || ($provider === 'mapbox' && config('routing.mapbox.traffic'));
+    }
+
     public static function profileFor(?string $vehicleTypeCode): string
     {
         return in_array($vehicleTypeCode, ['bicycle', 'motorbike'], true) ? 'bike' : 'car';

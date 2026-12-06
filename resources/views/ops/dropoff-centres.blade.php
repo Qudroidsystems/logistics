@@ -73,6 +73,8 @@
                                 <div class="col-6"><select name="city_id" class="form-select form-select-sm"><option value=""></option>@foreach($cities as $id => $n)<option value="{{ $id }}" @selected($c->city_id == $id)>{{ $n }}</option>@endforeach</select></div>
                                 <div class="col-6"><input name="commission_flat" class="form-control form-control-sm" value="{{ number_format($c->commission_flat / 100, 2, '.', '') }}" title="Per parcel"></div>
                                 <div class="col-6"><input name="commission_pct" class="form-control form-control-sm" value="{{ $c->commission_bp / 100 }}" title="% of delivery price"></div>
+                                <div class="col-6"><input name="storage_daily" class="form-control form-control-sm" value="{{ $c->storage_daily_rate ? number_format($c->storage_daily_rate / 100, 2, '.', '') : '' }}" placeholder="Storage per day (empty = none)" title="Storage price per day"></div>
+                                <div class="col-6"><input name="storage_max_days" type="number" min="1" max="365" class="form-control form-control-sm" value="{{ $c->storage_max_days ?? 30 }}" title="Longest storage, days"></div>
                                 <div class="col-6"><select name="status" class="form-select form-select-sm"><option value="active" @selected($c->status === 'active')>Active</option><option value="paused" @selected($c->status === 'paused')>Paused</option></select></div>
                                 <div class="col-6"><button class="btn btn-sm btn-primary w-100">Save</button></div>
                             </form>

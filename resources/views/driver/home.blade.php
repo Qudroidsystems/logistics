@@ -20,6 +20,22 @@
         @endif
     </x-cb.card>
 
+    @if(count($rewards['goals']))
+    <x-cb.card title="Your goals" icon="ri-trophy-line" class="mt-3">
+        @foreach($rewards['goals'] as $g)
+            <div class="mb-2">
+                <div class="d-flex justify-content-between small"><strong>{{ $g['name'] }}</strong><span>{{ $g['reward_text'] }}{{ $g['type'] === 'peak_hour' ? ' a job' : '' }}</span></div>
+                @if($g['target'])
+                    <div class="progress" style="height: 8px"><div class="progress-bar bg-success" style="width: {{ min(100, (int) round(100 * $g['progress'] / max(1, $g['target']))) }}%"></div></div>
+                    <div class="small text-muted">{{ min($g['progress'], $g['target']) }} of {{ $g['target'] }} jobs · ends {{ \Illuminate\Support\Carbon::parse($g['ends_at'])->setTimezone(config('app.timezone'))->format('D j M') }}</div>
+                @else
+                    <div class="small text-muted">Jobs finished {{ $g['hours'] }} · {{ $g['progress'] }} so far</div>
+                @endif
+            </div>
+        @endforeach
+    </x-cb.card>
+    @endif
+
     <x-cb.card title="Your @handle" icon="ri-at-line" class="mt-3">
         <p class="small text-muted mb-2">Customers who know you can type it in the app to ask for you. Your company gets the job and can give it to you.</p>
         <form method="POST" action="{{ route('driver.handle') }}" class="d-flex gap-2">@csrf

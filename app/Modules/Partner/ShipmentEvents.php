@@ -50,6 +50,22 @@ class ShipmentEvents
             app(\App\Modules\Subscriptions\SubscriptionService::class)->giveBack($shipmentId);
         }
 
+        // Deliveries booked from warehouse stock: collected = units leave the shelf; cancelled = units go back.
+        if ($type === 'delivered') {
+            try {
+                app(\App\Modules\CrossBorder\CrossBorderService::class)->arrivedAtHub($shipmentId);
+            } catch (Throwable $e) {
+                Log::warning("Cross-border hub update failed for shipment {$shipmentId}: {$e->getMessage()}");
+            }
+        }
+        if ($type === 'picked_up' || $type === 'cancelled') {
+            try {
+                DB::transaction(fn () => $this->stock($shipmentId, $type));
+            } catch (Throwable $e) {
+                Log::warning("Stock update failed for shipment {$shipmentId}: {$e->getMessage()}");
+            }
+        }
+
         app(\App\Modules\Notifications\NotificationService::class)->shipmentEvent($shipmentId, $type, $meta);
 
         if (isset(self::PUBLIC[$type])) {
@@ -60,6 +76,17 @@ class ShipmentEvents
                 Log::warning("Webhook emit failed for shipment {$shipmentId}: {$e->getMessage()}");
             }
         }
+    }
+
+    private function stock(int $shipmentId, string $type): void
+    {
+        $order = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.id', $shipmentId)->where('s.kind', 'forward')
+            ->first(['o.agreement_id', 'o.order_number']);
+        if (! $order?->agreement_id || ! DB::table('inventory_movements')->where('agreement_id', $order->agreement_id)->exists()) {
+            return;
+        }
+        $inv = app(\App\Modules\Warehouse\InventoryService::class);
+        $type === 'picked_up' ? $inv->pickFor((int) $order->agreement_id, $order->order_number) : $inv->releaseFor((int) $order->agreement_id, $order->order_number);
     }
 
     /** Who hears about it, and what the payload may contain. Never phone numbers, addresses' contacts or delivery codes. */

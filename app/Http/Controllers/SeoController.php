@@ -33,7 +33,7 @@ class SeoController extends Controller
 
     public function sitemap()
     {
-        $urls = [route('landing'), route('business'), route('drive'), route('partners'), route('track.lookup'), route('privacy'), route('terms')];
+        $urls = [route('landing'), route('business'), route('drive'), route('partners'), route('track.lookup'), route('faq'), route('privacy'), route('terms')];
         foreach (self::cities() as $c) {
             $urls[] = route('city', $c->slug);
         }

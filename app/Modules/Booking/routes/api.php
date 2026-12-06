@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 // Instant prices: public, and booking one when signed in.
 // Address search for the apps (same as the website's /geo/*).
 Route::get('v1/public/geo/search', [\App\Http\Controllers\GeoController::class, 'search'])->middleware('throttle:90,1');
+Route::get('v1/public/faq', [\App\Http\Controllers\FaqController::class, 'api']);
+// The help assistant for the apps (signed in when a token is sent: then it knows the customer's orders and can hand over).
+Route::post('v1/public/assistant', [\App\Http\Controllers\HelpAssistantController::class, 'ask'])->middleware('throttle:20,1');
+Route::post('v1/customer/assistant/person', [\App\Http\Controllers\HelpAssistantController::class, 'person'])->middleware(['auth:sanctum', 'throttle:5,1']);
 Route::get('v1/public/geo/reverse', [\App\Http\Controllers\GeoController::class, 'reverse'])->middleware('throttle:20,1');
 Route::get('v1/public/geo/place', [\App\Http\Controllers\GeoController::class, 'place'])->middleware('throttle:60,1');
 Route::get('v1/public/quote-options', [\App\Http\Controllers\Api\InstantQuoteApiController::class, 'options'])->middleware('throttle:60,1');

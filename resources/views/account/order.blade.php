@@ -11,6 +11,24 @@
 
     <div class="row g-3">
         <div class="col-lg-7">
+            @if($storage)
+            <x-cb.card title="Storage at {{ $storage['store'] }}" icon="ri-archive-drawer-line" class="mb-3">
+                <p class="small mb-2">{{ $storage['days'] }} {{ $storage['days'] === 1 ? 'day' : 'days' }} of storage.
+                    @if($storage['storing'])The store keeps it until {{ \Illuminate\Support\Carbon::parse($storage['until'])->setTimezone(config('app.timezone'))->format('D j M, g:i a') }}, then it goes out for delivery.
+                    @elseif(! $storage['until'])Storage starts when you hand it in at the store.@endif</p>
+                @if($storage['can_release'])
+                <form method="POST" action="{{ route('account.order.release', $s->public_id) }}" onsubmit="return confirm('Deliver it now? Unused storage days are not refunded.')">@csrf
+                    <button class="btn btn-sm btn-primary">Deliver now</button></form>
+                @endif
+            </x-cb.card>
+            @endif
+            @if($abroad ?? null)
+            <x-cb.card :title="__('Going to :country', ['country' => $abroad['country']])" icon="ri-global-line" class="mb-3">
+                <div class="d-flex flex-wrap gap-1 mb-2">@foreach($abroad['steps'] as $st)<span class="badge {{ $st['done'] ? 'bg-success-subtle text-success' : 'bg-light text-muted' }}">{{ $st['label'] }}</span>@endforeach</div>
+                @if($abroad['stage'] === 'customs_hold')<div class="alert alert-warning small py-2 mb-2">{{ __('Held at customs') }}: {{ $abroad['note'] }}</div>@elseif($abroad['note'])<p class="small mb-1">{{ $abroad['note'] }}</p>@endif
+                <p class="small text-muted mb-0">{{ __('To') }} {{ $abroad['receiver'] }}@if($abroad['tracking']) · {{ $abroad['carrier'] }} {{ __('tracking') }}: <strong>{{ $abroad['tracking'] }}</strong>@endif</p>
+            </x-cb.card>
+            @endif
             @include('partials.booking-details', ['bookingShipmentId' => $s->id])
             @include('partials.proofs')
             @if($canConfirm)

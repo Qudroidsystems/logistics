@@ -94,12 +94,16 @@ class DropOffCentresController extends Controller
             'phone' => 'nullable|string|max:24', 'status' => 'required|in:active,paused', 'city_id' => 'nullable|integer|exists:cities,id',
             'lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180',
             'commission_flat' => 'nullable|string|max:12', 'commission_pct' => 'nullable|numeric|min:0|max:100',
+            'storage_daily' => 'nullable|string|max:12', 'storage_max_days' => 'nullable|integer|min:1|max:365',
         ]);
         $n = DB::table('dropoff_centres')->where('id', $centre)->update([
             'name' => $d['name'], 'line1' => $d['line1'], 'opening_hours' => $d['opening_hours'] ?? null,
             'phone' => ! empty($d['phone']) ? (\App\Support\Phone::store($d['phone']) ?? $d['phone']) : null, 'status' => $d['status'], 'city_id' => $d['city_id'] ?? null,
             'point' => DB::raw(sprintf('ST_SetSRID(ST_MakePoint(%F, %F), 4326)::geography', (float) $d['lng'], (float) $d['lat'])),
             'commission_flat' => (int) (Money::toMinor((string) ($d['commission_flat'] ?? '0')) ?? 0), 'commission_bp' => (int) round(((float) ($d['commission_pct'] ?? 0)) * 100),
+            // Temporary storage: empty price = the store doesn't keep parcels.
+            'storage_daily_rate' => ($rate = Money::toMinor((string) ($d['storage_daily'] ?? ''))) ? (int) $rate : null,
+            'storage_max_days' => (int) ($d['storage_max_days'] ?? 30),
             'updated_at' => now(),
         ]);
         abort_unless($n, 404);

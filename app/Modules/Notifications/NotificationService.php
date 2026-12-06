@@ -30,6 +30,7 @@ class NotificationService
 
             return;
         }
+        $tpl = self::localised($tpl, $event, \App\Support\Locale::forUser($userId));
         try {
             // Nested transaction = savepoint, so a failed insert cannot poison the caller's Postgres transaction.
             DB::transaction(function () use ($userId, $event, $vars, $url, $tpl) {
@@ -101,6 +102,10 @@ class NotificationService
             return;
         }
         $vars = ['order' => $row->order_number];
+        // Going abroad: the local leg ends at the export hub, so "delivered" would mislead the customer.
+        if ($type === 'delivered' && \App\Modules\CrossBorder\CrossBorderService::isAbroad($shipmentId)) {
+            $map['customer'] = 'crossborder.at_hub';
+        }
         if (! empty($map['customer']) && ! $row->merchant_id) {
             $this->notify((int) $row->customer_id, $map['customer'], $vars, "/orders/{$row->public_id}");
         }
@@ -166,6 +171,14 @@ class NotificationService
     ];
 
     // ---------------------------------------------------------------- helpers
+
+    /** The template in the user's language, falling back to English for any message not translated yet. */
+    public static function localised(array $tpl, string $event, string $locale): array
+    {
+        $fr = $locale === 'fr' ? (NotificationTemplatesFr::ALL[$event] ?? null) : null;
+
+        return $fr ? array_merge($tpl, $fr) : $tpl;
+    }
 
     /** Pure: fills {placeholders}; a missing value leaves the sentence readable instead of showing the braces. */
     public static function render(string $template, array $vars): string

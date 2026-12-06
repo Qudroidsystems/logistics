@@ -29,7 +29,9 @@ class InstantQuoteService
         'base' => 'Base fare', 'per_km' => 'Distance', 'per_minute' => 'Time', 'per_kg' => 'Weight', 'per_stop' => 'Extra stops',
         'waiting' => 'Waiting', 'fragile' => 'Fragile handling', 'insurance' => 'Insurance', 'cod_fee' => 'Cash collection',
         'remote_area' => 'Outside the main area', 'night' => 'Night', 'peak_hour' => 'Busy hours', 'weekend' => 'Weekend',
-        'rush' => 'Rush', 'fuel_surcharge' => 'Fuel surcharge', 'item_size' => 'Item size', 'vehicle' => 'Vehicle', 'store_dropoff' => 'Store drop-off saving',
+        'rush' => 'Rush', 'fuel_surcharge' => 'Fuel surcharge', 'item_size' => 'Item size', 'vehicle' => 'Vehicle', 'store_dropoff' => 'Store drop-off saving', 'storage' => 'Storage at the store',
+        'item_kind' => 'Furniture / marketplace pickup', 'helper' => 'Second person',
+        'international' => 'International shipping', 'customs' => 'Customs handling', 'duties' => 'Duties and taxes (estimate)',
         'surge' => 'High demand', 'minimum_fee' => 'Minimum charge', 'maximum_fee' => 'Price cap', 'rounding' => 'Rounding',
     ];
 
@@ -57,8 +59,9 @@ class InstantQuoteService
         return [
             'enabled' => self::operatorId() !== null,
             'services' => collect((array) config('booking.services'))->filter(fn ($v, $k) => isset($services[$k]))
-                ->map(fn ($v, $k) => ['code' => $k] + $v)->values()->all(),
-            'sizes' => collect(self::sizes())->map(fn ($v, $k) => ['code' => $k, 'label' => $v['label'], 'hint' => $v['hint']])->values()->all(),
+                ->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'] ?? '')] + $v)->values()->all(),
+            'sizes' => collect(self::sizes())->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'])])->values()->all(),
+            'item_kinds' => collect((array) config('booking.item_kinds', []))->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'] ?? '')])->values()->all(),
             'vehicles' => collect((array) config('booking.vehicles'))->filter(fn ($c) => isset($vehicles[$c]))
                 ->map(fn ($c) => ['code' => $c, 'name' => $vehicles[$c]->name, 'max_kg' => (int) round($vehicles[$c]->max_weight_g / 1000)])->values()->all(),
             'currency' => Money::forClient(),
@@ -66,6 +69,8 @@ class InstantQuoteService
             'offers' => \App\Support\Platform::marketplace(),
             // Partner stores a sender can hand the parcel in at instead of waiting for a pickup.
             'centres' => $this->dropoffs->list(),
+            // Countries we ship to, each from an export hub.
+            'abroad' => self::operatorId() ? rescue(fn () => app(\App\Modules\CrossBorder\CrossBorderService::class)->destinations((int) self::operatorId()), [], false) : [],
         ];
     }
 
@@ -109,22 +114,61 @@ class InstantQuoteService
             }
             $vehicle = DB::table('vehicle_types')->where('code', $d['vehicle'])->where('active', true)->first(['id', 'code', 'max_weight_g']);
         }
+        // The kind of job: parcel, furniture & appliances (needs a bigger vehicle), or a Marketplace/Kijiji pickup.
+        $kind = (string) ($d['item_kind'] ?? 'parcel');
+        $kinds = (array) config('booking.item_kinds', []);
+        if ($kinds && ! isset($kinds[$kind])) {
+            throw new RuntimeException('Choose what kind of item it is.');
+        }
+        if ($vehicle && ! empty($kinds[$kind]['vehicles']) && ! in_array($vehicle->code, (array) $kinds[$kind]['vehicles'], true)) {
+            throw new RuntimeException($kinds[$kind]['label'].' need an SUV or a van. Pick a bigger vehicle.');
+        }
+        if (! empty($d['dropoff_centre']) && $kind !== 'parcel') {
+            throw new RuntimeException('Partner stores take parcels and documents only. Choose "We pick it up" for this item.');
+        }
         $weight = (int) $sizes[$d['size']]['weight_g'];
         if ($vehicle && $vehicle->max_weight_g && $weight > (int) $vehicle->max_weight_g) {
             throw new RuntimeException('That item is too big for the vehicle you chose. Pick a bigger vehicle.');
         }
         // "I'll drop it at a store": the trip starts at the partner store.
         $centre = ! empty($d['dropoff_centre']) ? $this->dropoffs->active((string) $d['dropoff_centre']) : null;
+        $storageDays = 0;
         if ($centre) {
+            self::checkStoreItem($d);
+            $storageDays = self::storageDays($centre, (int) ($d['storage_days'] ?? 0));
             $d['pickup'] = ['lat' => (float) $centre->lat, 'lng' => (float) $centre->lng, 'line1' => $centre->name.', '.$centre->line1];
         }
         if (empty($d['pickup']['lat']) || empty($d['pickup']['lng'])) {
             throw new RuntimeException('Choose the pickup address or a store to drop it at.');
         }
+        // Abroad: the local trip runs to the lane's export hub; the lane adds shipping, customs and maybe duties.
+        $abroad = null;
+        if (! empty($d['abroad'])) {
+            if (! empty($d['stops'])) {
+                throw new RuntimeException('A parcel going abroad has one drop-off. Remove the extra stops.');
+            }
+            if (isset($d['abroad']['declared'])) {
+                $d['abroad']['value'] = (int) (Money::toMinor((string) $d['abroad']['declared']) ?? 0);
+            }
+            if (! empty($d['abroad']['weight_kg'])) {
+                $weight = max($weight, (int) round((float) $d['abroad']['weight_kg'] * 1000));
+            }
+            $abroad = app(\App\Modules\CrossBorder\CrossBorderService::class)->prepare($operatorId, (array) $d['abroad'], $weight);
+            $d['dropoff'] = $abroad['hub'];
+            $abroad['summary']['request']['weight_kg'] = round($weight / 1000, 2);
+        }
+        if (empty($d['dropoff']['lat']) || empty($d['dropoff']['lng'])) {
+            throw new RuntimeException('Choose the drop-off address from the list.');
+        }
         [$lat1, $lng1, $lat2, $lng2] = [(float) $d['pickup']['lat'], (float) $d['pickup']['lng'], (float) $d['dropoff']['lat'], (float) $d['dropoff']['lng']];
         $city = $this->cityFor($lat1, $lng1);
         $pickupAt = self::pickupAt((string) $d['service'], $d['pickup_at'] ?? null, CarbonImmutable::now(config('app.timezone')));
-        $route = $this->routes->estimate($lat1, $lng1, $lat2, $lng2, RoutingEngine::profileFor($vehicle->code ?? null));
+        // Extra drop-offs on the way: the route runs pickup → each in order → the last drop-off, and each adds a stop charge.
+        $extra = array_map(fn ($s) => ['type' => 'dropoff', 'lat' => (float) $s['lat'], 'lng' => (float) $s['lng'], 'line1' => mb_substr(trim((string) ($s['line1'] ?? '')), 0, 200)],
+            array_slice(array_values(array_filter((array) ($d['stops'] ?? []), fn ($s) => isset($s['lat'], $s['lng']))), 0, 3));
+        $route = $extra
+            ? app(\App\Modules\Booking\StopList::class)->route(\App\Modules\Booking\StopList::ordered(['pickup' => ['lat' => $lat1, 'lng' => $lng1], 'extra' => $extra, 'dropoff' => ['lat' => $lat2, 'lng' => $lng2]]))
+            : $this->routes->estimate($lat1, $lng1, $lat2, $lng2, RoutingEngine::profileFor($vehicle->code ?? null));
         if ($route['distance_m'] < 100) {
             throw new RuntimeException('The pickup and drop-off are the same place.');
         }
@@ -132,14 +176,18 @@ class InstantQuoteService
         $request = [
             'operator_id' => $operatorId, 'service_type_id' => (int) $serviceTypeId, 'city_id' => (int) $city->id, 'customer_id' => $customerId,
             'vehicle_type_id' => $vehicle ? (int) $vehicle->id : null, 'weight_g' => $weight, 'size' => $d['size'], 'fragile' => (bool) ($d['fragile'] ?? false),
-            'store_dropoff' => $centre !== null,
-            'stops' => [['type' => 'pickup'], ['type' => 'dropoff']], 'scheduled_for' => $pickupAt?->toIso8601String(),
+            'store_dropoff' => $centre !== null, 'item_kind' => $kind, 'helpers' => $kind === 'furniture' && ! empty($d['helpers']),
+            'extras' => array_merge($storageDays ? [['label' => 'storage', 'amount' => $storageDays * (int) $centre->storage_daily_rate]] : [],
+                array_map(fn ($k, $v) => ['label' => $k, 'amount' => $v], array_keys($abroad['charges'] ?? []), $abroad['charges'] ?? [])),
+            'stops' => array_merge([['type' => 'pickup']], array_map(fn () => ['type' => 'dropoff'], $extra), [['type' => 'dropoff']]), 'scheduled_for' => $pickupAt?->toIso8601String(),
             // Kept with the quote so the booking is made from exactly what was priced.
             'instant' => [
                 'service' => $d['service'], 'size' => $d['size'], 'vehicle' => $vehicle->code ?? null, 'pickup_at' => $pickupAt?->toIso8601String(),
-                'dropoff_centre' => $centre?->public_id,
+                'dropoff_centre' => $centre?->public_id, 'package_type' => $centre ? ($d['package_type'] ?? 'parcel') : null, 'storage_days' => $storageDays ?: null,
                 'pickup' => ['lat' => $lat1, 'lng' => $lng1, 'line1' => mb_substr(trim((string) ($d['pickup']['line1'] ?? '')), 0, 200)],
                 'dropoff' => ['lat' => $lat2, 'lng' => $lng2, 'line1' => mb_substr(trim((string) ($d['dropoff']['line1'] ?? '')), 0, 200)],
+                'extra' => $extra ?: null, 'item_kind' => $kind, 'helpers' => $kind === 'furniture' && ! empty($d['helpers']),
+                'abroad' => $abroad['summary'] ?? null,
             ],
         ] + $route;
         try {
@@ -149,6 +197,20 @@ class InstantQuoteService
         }
 
         return $this->present((int) $q['quote_id']);
+    }
+
+    /** Pure: the form fields that priced a saved quote, to price exactly the same trip again (expired, or a new time). */
+    public static function requoteParams(array $i, array $r, ?string $newTime = null): array
+    {
+        return array_filter([
+            'pickup' => $i['pickup'], 'dropoff' => $i['dropoff'], 'service' => $i['service'], 'size' => $i['size'],
+            'fragile' => (bool) ($r['fragile'] ?? false), 'vehicle' => $i['vehicle'] ?? null, 'pickup_at' => $newTime ?? ($i['pickup_at'] ?? null),
+            'dropoff_centre' => $i['dropoff_centre'] ?? null, 'package_type' => $i['package_type'] ?? null, 'storage_days' => $i['storage_days'] ?? null,
+            // A store booking was already checked against the store's item rules when first priced.
+            'items_ok' => ! empty($i['dropoff_centre']) ? true : null,
+            'stops' => $i['extra'] ?? null, 'item_kind' => $i['item_kind'] ?? null, 'helpers' => ! empty($i['helpers']) ? true : null,
+            'abroad' => $i['abroad']['request'] ?? null,
+        ], fn ($v) => $v !== null);
     }
 
     /** A saved quote as the form shows it. */
@@ -168,11 +230,13 @@ class InstantQuoteService
             'quote' => $q->public_id, 'expires_at' => \Illuminate\Support\Carbon::parse($q->expires_at)->toIso8601String(),
             'total' => (int) $q->total, 'subtotal' => (int) $q->subtotal, 'tax' => (int) $q->tax, 'discount' => (int) $q->discount,
             'total_text' => Money::format((int) $q->total, true), 'tax_name' => $tax['name'],
-            'lines' => collect($lines)->map(fn ($amount, $label) => ['label' => $label, 'amount' => $amount, 'text' => Money::format($amount, true)])->values()->all(),
+            'lines' => collect($lines)->map(fn ($amount, $label) => ['label' => __($label), 'amount' => $amount, 'text' => Money::format($amount, true)])->values()->all(),
             'distance_km' => round(((int) $q->route_distance_m) / 1000, 1), 'duration_min' => (int) ceil(((int) $q->route_duration_s) / 60),
             'service' => $r['instant']['service'] ?? null, 'size' => $r['instant']['size'] ?? null, 'vehicle' => $r['instant']['vehicle'] ?? null,
             'fragile' => (bool) ($r['fragile'] ?? false), 'pickup_at' => $r['instant']['pickup_at'] ?? null,
-            'pickup' => $r['instant']['pickup'] ?? null, 'dropoff' => $r['instant']['dropoff'] ?? null,
+            'pickup' => $r['instant']['pickup'] ?? null, 'dropoff' => $r['instant']['dropoff'] ?? null, 'extra' => $r['instant']['extra'] ?? [],
+            'item_kind' => $r['instant']['item_kind'] ?? 'parcel', 'helpers' => (bool) ($r['instant']['helpers'] ?? false),
+            'abroad' => $r['instant']['abroad'] ?? null,
             'centre' => ! empty($r['instant']['dropoff_centre'])
                 ? (array) DB::table('dropoff_centres')->where('public_id', $r['instant']['dropoff_centre'])->first(['public_id as id', 'name', 'line1 as address', 'opening_hours as hours'])
                 : null,
@@ -212,9 +276,7 @@ class InstantQuoteService
         // A scheduled time the customer changes on the details page, or an expired quote: price it again.
         $newTime = ($i['service'] === 'scheduled' && ! empty($d['pickup_at'])) ? $d['pickup_at'] : null;
         if (CarbonImmutable::parse($q->expires_at)->isPast() || ($newTime && ! self::sameTime($newTime, $i['pickup_at'] ?? null))) {
-            $fresh = $this->quote(['pickup' => $i['pickup'], 'dropoff' => $i['dropoff'], 'service' => $i['service'], 'size' => $i['size'],
-                'fragile' => (bool) ($r['fragile'] ?? false), 'vehicle' => $i['vehicle'], 'pickup_at' => $newTime ?? ($i['pickup_at'] ?? null),
-                'dropoff_centre' => $i['dropoff_centre'] ?? null], $customerId);
+            $fresh = $this->quote(self::requoteParams($i, $r, $newTime), $customerId);
             if ($fresh['total'] !== (int) $q->total) {
                 throw new PriceChanged($fresh);
             }
@@ -236,6 +298,32 @@ class InstantQuoteService
         if (! $centre && (trim((string) ($d['pickup_name'] ?? '')) === '' || trim((string) ($d['pickup_phone'] ?? '')) === '')) {
             throw new RuntimeException('Add the pickup contact name and phone.');
         }
+        // Abroad: the local leg ends at the export hub; the real receiver and the customs form go with the booking.
+        $abroad = $i['abroad'] ?? null;
+        $customs = null;
+        if ($abroad) {
+            $rec = (array) ($d['abroad_receiver'] ?? []);
+            if (trim((string) ($rec['name'] ?? '')) === '' || trim((string) ($rec['phone'] ?? '')) === '') {
+                throw new RuntimeException('Add the name and phone of the person receiving it in '.$abroad['country_name'].'.');
+            }
+            $items = array_map(fn ($it) => ['unit_value' => (int) (Money::toMinor((string) ($it['unit_value'] ?? '0')) ?? 0)] + (array) $it, (array) ($d['customs']['items'] ?? []));
+            $reason = (string) ($d['customs']['reason'] ?? 'sale');
+            $lane = DB::table('cross_border_lanes')->find($abroad['request']['lane']);
+            \App\Modules\CrossBorder\CrossBorderService::declaration($items, $reason, (int) ($lane->max_value ?? 0)); // fail early, before anything is saved
+            $hub = DB::table('warehouses')->where('id', $lane->hub_warehouse_id ?? 0)->first(['name', 'contact_name', 'contact_phone']);
+            $customs = ['receiver' => ['name' => mb_substr(trim($rec['name']), 0, 120), 'phone' => mb_substr(trim($rec['phone']), 0, 24), 'email' => $rec['email'] ?? null],
+                'items' => $items, 'reason' => $reason];
+            $d['dropoff_name'] = $hub->contact_name ?: ($hub->name ?? 'Export hub');
+            $d['dropoff_phone'] = $hub->contact_phone ?: (string) config('booking.contact_phone');
+            $d['dropoff_instructions'] = 'Export parcel for '.$abroad['country_name'].'. Hand it to the cross-border desk.';
+        } elseif (trim((string) ($d['dropoff_name'] ?? '')) === '' || trim((string) ($d['dropoff_phone'] ?? '')) === '') {
+            throw new RuntimeException('Add the receiver\'s name and phone.');
+        }
+        foreach (array_keys((array) ($i['extra'] ?? [])) as $k) {
+            if (trim((string) ($d['extra'][$k]['name'] ?? '')) === '' || trim((string) ($d['extra'][$k]['phone'] ?? '')) === '') {
+                throw new RuntimeException('Add the receiver\'s name and phone for drop-off '.($k + 1).' on the way.');
+            }
+        }
         $pickupStop = $centre
             ? array_filter([
                 'line1' => $i['pickup']['line1'], 'lat' => (float) $i['pickup']['lat'], 'lng' => (float) $i['pickup']['lng'],
@@ -244,13 +332,18 @@ class InstantQuoteService
             ])
             : $stop($i['pickup'], $d['pickup_name'], $d['pickup_phone'], $d['pickup_instructions'] ?? null);
 
-        $agreementId = DB::transaction(function () use ($customerId, $q, $r, $i, $d, $stop, $pickupStop, $centre) {
+        $agreementId = DB::transaction(function () use ($customerId, $q, $r, $i, $d, $stop, $pickupStop, $centre, $abroad, $customs) {
             $id = $this->agreements->propose($customerId, (int) $q->operator_id, [
                 'terms' => array_filter([
                     'pickup' => $pickupStop,
-                    'dropoff_centre_id' => $centre?->id,
+                    'dropoff_centre_id' => $centre?->id, 'storage_days' => ! empty($i['storage_days']) ? (int) $i['storage_days'] : null,
                     'dropoff' => $stop($i['dropoff'], $d['dropoff_name'], $d['dropoff_phone'], $d['dropoff_instructions'] ?? null),
-                    'packages' => [array_filter(['description' => mb_substr(trim($d['description']), 0, 200), 'weight_g' => (int) $r['weight_g'], 'fragile' => (bool) ($r['fragile'] ?? false), 'size' => $i['size']], fn ($v) => $v !== null)],
+                    // Drop-offs on the way, each with its own receiver.
+                    'stops' => ! empty($i['extra']) ? array_map(fn ($x, $k) => ['type' => 'dropoff'] + $stop($x, (string) ($d['extra'][$k]['name'] ?? ''), (string) ($d['extra'][$k]['phone'] ?? ''), $d['extra'][$k]['instructions'] ?? null),
+                        $i['extra'], array_keys($i['extra'])) : null,
+                    'packages' => [array_filter(['description' => mb_substr(trim($d['description']).(! empty($i['helpers']) ? ' (two people needed)' : '').(($i['item_kind'] ?? '') === 'marketplace' ? ' (marketplace pickup from the seller)' : ''), 0, 200), 'weight_g' => (int) $r['weight_g'], 'fragile' => (bool) ($r['fragile'] ?? false), 'size' => $i['size'],
+                        'kind' => $i['package_type'] ?? (($i['item_kind'] ?? 'parcel') !== 'parcel' ? $i['item_kind'] : null)], fn ($v) => $v !== null)],
+                    'item_kind' => ($i['item_kind'] ?? 'parcel') !== 'parcel' ? $i['item_kind'] : null, 'helpers' => ! empty($i['helpers']) ? true : null,
                     'vehicle_type_id' => $r['vehicle_type_id'] ?? null, 'quote_id' => (int) $q->id, 'channel' => 'instant',
                     'pickup_at' => $i['pickup_at'] ?? null, 'size' => $i['size'], 'instant_service' => $i['service'],
                 ], fn ($v) => $v !== null),
@@ -262,6 +355,9 @@ class InstantQuoteService
             $this->agreements->accept($id, 'customer', $v);
             $this->agreements->accept($id, 'provider', $v);
             DB::table('quotes')->where('id', $q->id)->update(['customer_id' => $customerId, 'updated_at' => now()]);
+            if ($abroad) {
+                app(\App\Modules\CrossBorder\CrossBorderService::class)->create($id, $abroad, $customs['receiver'], $customs['items'], $customs['reason'], (int) $r['weight_g']);
+            }
 
             return $id;
         });
@@ -291,6 +387,9 @@ class InstantQuoteService
         if (! empty($i['dropoff_centre'])) {
             throw new RuntimeException('Drop-off at a partner store works with the instant price only.');
         }
+        if (! empty($i['abroad'])) {
+            throw new RuntimeException('Deliveries abroad are booked at the instant price.');
+        }
         if (trim((string) ($d['pickup_name'] ?? '')) === '' || trim((string) ($d['pickup_phone'] ?? '')) === '') {
             throw new RuntimeException('Add the pickup contact name and phone.');
         }
@@ -307,12 +406,48 @@ class InstantQuoteService
             'packages' => [array_filter(['description' => mb_substr(trim($d['description']), 0, 200), 'weight_g' => (int) ($r['weight_g'] ?? 0),
                 'fragile' => (bool) ($r['fragile'] ?? false), 'size' => $i['size'] ?? null], fn ($v) => $v !== null)],
             'pickup_at' => $i['pickup_at'] ?? null, 'visibility' => 'open', 'origin' => 'instant',
+            'stops' => array_map(fn ($x, $k) => ['type' => 'dropoff'] + $stop($x, (string) ($d['extra'][$k]['name'] ?? 'Receiver'), (string) ($d['extra'][$k]['phone'] ?? ($d['dropoff_phone'] ?? '')), $d['extra'][$k]['instructions'] ?? null),
+                (array) ($i['extra'] ?? []), array_keys((array) ($i['extra'] ?? []))),
         ]);
 
         return (string) DB::table('service_requests')->where('id', $id)->value('public_id');
     }
 
     // ---------------------------------------------------------------- rules
+
+    /** Pure: the storage days asked for, checked against what the store offers (0 = none). */
+    public static function storageDays(object $centre, int $asked): int
+    {
+        if ($asked <= 0) {
+            return 0;
+        }
+        if (empty($centre->storage_daily_rate)) {
+            throw new RuntimeException('This store does not keep parcels. Choose another store, or no storage.');
+        }
+        $max = max(1, (int) ($centre->storage_max_days ?? 30));
+        if ($asked > $max) {
+            throw new RuntimeException("This store keeps parcels for up to {$max} days.");
+        }
+
+        return $asked;
+    }
+
+    /** What partner stores won't take (shown on the form and the FAQ). */
+    public const STORE_REFUSED = ['groceries', 'furniture', 'liquids'];
+
+    /** Pure: a store drop-off must be a document or a parcel the store accepts; a document is a small envelope. */
+    public static function checkStoreItem(array $d): void
+    {
+        if (! in_array($d['package_type'] ?? 'parcel', ['parcel', 'document'], true)) {
+            throw new RuntimeException('Choose Parcel or Document.');
+        }
+        if (empty($d['items_ok'])) {
+            throw new RuntimeException('Partner stores don\'t accept groceries, furniture or liquids. Confirm your item is none of these, or choose "We pick it up".');
+        }
+        if (($d['package_type'] ?? 'parcel') === 'document' && ($d['size'] ?? '') !== 'small') {
+            throw new RuntimeException('A document goes as a small item. Choose Small, or Parcel for anything bigger.');
+        }
+    }
 
     /** Pure: when the pickup is, by service. Same-day = now (null); next-day = tomorrow at the set hour; scheduled = the chosen time. */
     public static function pickupAt(string $service, ?string $chosen, CarbonImmutable $now): ?CarbonImmutable

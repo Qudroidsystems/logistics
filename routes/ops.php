@@ -47,6 +47,14 @@ Route::middleware('auth')->prefix('ops')->name('ops.')->group(function () {
     Route::get('/etransfers', [Et::class, 'index'])->name('etransfers');
     Route::post('/etransfers/{intent}/confirm', [Et::class, 'confirm'])->whereNumber('intent')->middleware('throttle:60,1')->name('etransfer.confirm');
     Route::post('/etransfers/{intent}/reject', [Et::class, 'reject'])->whereNumber('intent')->middleware('throttle:60,1')->name('etransfer.reject');
+    Route::get('/forecast', [\App\Http\Controllers\Admin\ForecastController::class, 'index'])->name('forecast');
+    Route::get('/franchises', [\App\Http\Controllers\Admin\FranchiseController::class, 'index'])->name('franchises');
+    Route::post('/franchises/toggle', [\App\Http\Controllers\Admin\FranchiseController::class, 'toggle'])->name('franchises.toggle');
+    Route::post('/franchises/{operator}', [\App\Http\Controllers\Admin\FranchiseController::class, 'update'])->whereNumber('operator')->name('franchises.update');
+    Route::get('/faq', [\App\Http\Controllers\FaqController::class, 'index'])->name('faq');
+    Route::post('/faq', [\App\Http\Controllers\FaqController::class, 'save'])->name('faq.store');
+    Route::post('/faq/{entry}', [\App\Http\Controllers\FaqController::class, 'save'])->whereNumber('entry')->name('faq.update');
+    Route::post('/faq/{entry}/delete', [\App\Http\Controllers\FaqController::class, 'destroy'])->whereNumber('entry')->name('faq.destroy');
     Route::get('/customers', [\App\Http\Controllers\Admin\CustomersController::class, 'index'])->name('customers');
     Route::get('/customers/{customer}', [\App\Http\Controllers\Admin\CustomersController::class, 'show'])->where('customer', '[A-Za-z0-9]{26}')->name('customer');
     Route::post('/customers/{customer}/notes', [\App\Http\Controllers\Admin\CustomersController::class, 'note'])->where('customer', '[A-Za-z0-9]{26}')->name('customer.note');

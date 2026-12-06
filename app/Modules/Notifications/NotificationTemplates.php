@@ -17,6 +17,7 @@ class NotificationTemplates
         'provider.reinstated' => ['title' => 'Your account is active again', 'body' => '{name} is back in the directory.', 'email' => true],
 
         // ---- merchants
+        'merchant.signed_up' => ['title' => 'New shop signed up: {merchant}', 'body' => '{merchant} set up a merchant account (expected orders a month: {volume}). Check it and verify it in Ops > Merchants so it can book live deliveries.', 'email' => true],
         'merchant.live_key_requested' => ['title' => 'Live key requested', 'body' => '{merchant} has asked for a live API key. Review the request on the merchant page.', 'email' => false],
         'merchant.live_key_decided' => ['title' => 'Your live key request', 'body' => '{message}', 'email' => true],
 
@@ -46,6 +47,12 @@ class NotificationTemplates
         'subscription.cancelled' => ['title' => 'Your {plan} plan has ended', 'body' => 'Your business plan has ended. You can start a new one any time.', 'email' => true],
         'dropoff.bring_parcel' => ['title' => 'Take your parcel to the store', 'body' => 'Order {order} is booked. Take the parcel to {store}, {address} ({hours}) and give them code {code}. A driver collects it from there.', 'email' => true],
         'subscription.card_declined' => ['title' => 'Your card was declined', 'body' => 'We tried to top up your wallet from {card} for your plan renewal, but the card was declined. Top up your wallet or update your card to keep your plan.', 'email' => true],
+        'dropoff.stored' => ['title' => 'Your parcel is in storage', 'body' => 'The store has your parcel {code} and keeps it until {until}; then it goes out for delivery. Want it sooner? Open the order and tap "Deliver now".', 'email' => true],
+        'inventory.low_stock' => ['title' => 'Running low: {name}', 'body' => 'Only {available} of {sku} ({name}) left to sell. Send more stock to the warehouse.', 'email' => true],
+        'crossborder.at_hub' => ['title' => 'Your parcel is at our export hub', 'body' => 'Order {order} reached our export hub. We prepare it for customs and send it on; we will tell you when it leaves.', 'email' => true],
+        'crossborder.update' => ['title' => '{stage}: order {order}', 'body' => 'Your parcel to {country}: {stage}. {note} {tracking}', 'email' => true],
+        'driver.reward' => ['title' => 'Bonus earned: {amount}', 'body' => 'You earned {amount} from "{name}". It is in your wallet.', 'email' => false],
+        'driver.weekly_statement' => ['title' => 'Your week: {earned}', 'body' => '{week}: {jobs} job(s) finished, {earned} earned. Wallet now {wallet}. Open your statement for the details.', 'email' => true],
         'dropoff.statement' => ['title' => 'Your {month} statement', 'body' => '{store}: {parcels} parcel(s) handed to drivers in {month}, earning {earned}. Paid to you that month: {paid}. Still owed today: {owed}.', 'email' => true],
         'dropoff.received_customer' => ['title' => 'The store has your parcel', 'body' => 'Your parcel for order {order} is at the store. A driver is on the way to collect it.', 'email' => false],
         'partner.approved' => ['title' => 'Your store is approved', 'body' => '{store} is now a drop-off point. Sign in and open the counter screen to receive parcels: {link}', 'email' => true],
@@ -62,6 +69,9 @@ class NotificationTemplates
         'delivery.returned_provider' => ['title' => 'Parcel returned', 'body' => 'The driver has returned the parcel for order {order} to the pickup address.', 'email' => false],
         'delivery.assigned' => ['title' => 'Rider assigned', 'body' => 'Your order {order} has a rider and is on its way to pickup.', 'email' => false],
         'delivery.approaching' => ['title' => 'Your rider is close', 'body' => 'The rider for {order} is {when} from {place}.', 'email' => false],
+        'delivery.delayed_traffic' => ['title' => 'Traffic is slowing your rider', 'body' => 'The rider for {order} is held up in traffic. Now expected at {place} in {when}.', 'email' => false],
+        'dispatch.traffic_delay' => ['title' => 'Traffic delay: {order}', 'body' => '{order} is held up in traffic: now {when} from {place}. Check the driver\'s next jobs.', 'email' => false],
+        'dispatch.delay' => ['title' => 'Running late: {order}', 'body' => '{order} is running late: now {when} from {place}.', 'email' => false],
         'delivery.delayed' => ['title' => 'Your rider is running late', 'body' => 'The rider for {order} is held up. Now expected at {place} in {when}.', 'email' => false],
         'driver.receiver_replied' => ['title' => 'The receiver replied', 'body' => 'Order {order}: {reply}', 'email' => false],
         'delivery.arrived' => ['title' => 'Rider has arrived', 'body' => 'The rider for {order} has arrived.', 'email' => false],

@@ -15,7 +15,7 @@
 <body>
 <div class="tf-card">
     <div class="text-center mb-3"><i class="ri-shield-keyhole-line" style="font-size:40px;color:#4f46e5"></i></div>
-    <h4 class="text-center mb-2">Enter your sign-in code</h4>
+    <h4 class="text-center mb-2">{{ __('Enter your sign-in code') }}</h4>
     <p class="text-muted text-center small mb-4" id="tf-hint">Open your authenticator app and type the 6-digit code for {{ config('app.name') }}.</p>
 
     <form method="POST" action="{{ route('two-factor.verify') }}" autocomplete="off">
@@ -23,13 +23,13 @@
         <input type="text" name="code" id="tf-input" class="form-control tf-code @error('code') is-invalid @enderror" inputmode="numeric" pattern="[0-9 ]*" maxlength="7"
                autocomplete="one-time-code" placeholder="000000" autofocus required>
         @error('code')<div class="invalid-feedback text-center">{{ $message }}</div>@enderror
-        <button class="btn btn-primary w-100 mt-3">Continue</button>
+        <button class="btn btn-primary w-100 mt-3">{{ __('Continue') }}</button>
     </form>
 
     <div class="text-center mt-3 small">
-        <a href="#" id="tf-switch">Lost your phone? Use a recovery code</a>
+        <a href="#" id="tf-switch">{{ __('Lost your phone? Use a recovery code') }}</a>
     </div>
-    <div class="text-center mt-2 small"><a href="{{ route('login') }}" class="text-muted">Back to sign in</a></div>
+    <div class="text-center mt-2 small"><a href="{{ route('login') }}" class="text-muted">{{ __('Back to sign in') }}</a></div>
 </div>
 <script>
     document.getElementById('tf-switch').addEventListener('click', function (e) {

@@ -31,7 +31,7 @@ class DropOffService
     {
         $dist = $lat !== null && $lng !== null ? 'ST_Distance(point, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)' : 'NULL';
         $rows = DB::select(
-            "SELECT public_id, code, name, line1, phone, opening_hours, ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng, $dist AS distance_m
+            "SELECT public_id, code, name, line1, phone, opening_hours, storage_daily_rate, storage_max_days, ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng, $dist AS distance_m
              FROM dropoff_centres WHERE status = 'active' ORDER BY ".($dist === 'NULL' ? 'name' : 'distance_m').' LIMIT ?',
             $dist === 'NULL' ? [$limit] : [$lng, $lat, $limit]
         );
@@ -40,6 +40,8 @@ class DropOffService
             'id' => $r->public_id, 'code' => $r->code, 'name' => $r->name, 'address' => $r->line1, 'phone' => $r->phone ? Phone::display($r->phone) : null,
             'hours' => $r->opening_hours, 'lat' => (float) $r->lat, 'lng' => (float) $r->lng,
             'distance_km' => $r->distance_m !== null ? round($r->distance_m / 1000, 1) : null,
+            // Temporary storage: price per day and the longest stay, or null when the store doesn't keep parcels.
+            'storage' => $r->storage_daily_rate ? ['daily' => (int) $r->storage_daily_rate, 'daily_text' => Money::format((int) $r->storage_daily_rate, true), 'max_days' => (int) $r->storage_max_days] : null,
         ], $rows);
     }
 
@@ -47,7 +49,7 @@ class DropOffService
     public function active(string $publicId): object
     {
         $c = DB::selectOne(
-            "SELECT id, public_id, code, name, line1, phone, opening_hours, commission_flat, commission_bp, ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng
+            "SELECT id, public_id, code, name, line1, phone, opening_hours, commission_flat, commission_bp, storage_daily_rate, storage_max_days, ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng
              FROM dropoff_centres WHERE public_id = ? AND status = 'active'",
             [$publicId]
         );
@@ -164,14 +166,14 @@ class DropOffService
     }
 
     /** A paid delivery that starts at a store: the store expects it, and the customer is told where to take it. Runs inside the order transaction. */
-    public function expect(int $shipmentId, int $centreId, int $deliveryPrice): void
+    public function expect(int $shipmentId, int $centreId, int $deliveryPrice, int $storageDays = 0): void
     {
         $c = DB::table('dropoff_centres')->where('id', $centreId)->first(['commission_flat', 'commission_bp']);
         if (! $c) {
             return;
         }
         DB::table('dropoff_parcels')->insertOrIgnore([
-            'dropoff_centre_id' => $centreId, 'shipment_id' => $shipmentId, 'status' => 'expected',
+            'dropoff_centre_id' => $centreId, 'shipment_id' => $shipmentId, 'status' => 'expected', 'storage_days' => max(0, $storageDays),
             'commission' => self::commission((int) $c->commission_flat, (int) $c->commission_bp, $deliveryPrice),
             'commission_status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -181,7 +183,79 @@ class DropOffService
     /** Dispatch asks this: a parcel booked to a store that the store does not have yet. */
     public static function waitingForDropOff(int $shipmentId): bool
     {
-        return DB::table('dropoff_parcels')->where('shipment_id', $shipmentId)->where('status', 'expected')->exists();
+        // Not at the store yet, or at the store in paid storage that hasn't ended.
+        return DB::table('dropoff_parcels')->where('shipment_id', $shipmentId)
+            ->where(fn ($q) => $q->where('status', 'expected')->orWhere(fn ($s) => $s->where('status', 'received')->where('store_until', '>', now())))
+            ->exists();
+    }
+
+    /** Pure: when a parcel received at $received leaves storage. */
+    public static function storeUntil(\DateTimeInterface $received, int $days): ?\Illuminate\Support\Carbon
+    {
+        return $days > 0 ? \Illuminate\Support\Carbon::instance($received)->addDays($days) : null;
+    }
+
+    /** The customer wants a stored parcel delivered now: storage ends and a driver is found. */
+    public function release(int $customerId, string $shipmentPublicId): void
+    {
+        $p = DB::table('dropoff_parcels as p')->join('shipments as s', 's.id', '=', 'p.shipment_id')->join('orders as o', 'o.id', '=', 's.order_id')
+            ->where('s.public_id', $shipmentPublicId)->where('o.customer_id', $customerId)->first(['p.id', 'p.status', 'p.store_until', 'p.shipment_id']);
+        if (! $p) {
+            throw new RuntimeException('That delivery was not found.');
+        }
+        if ($p->status === 'expected') {
+            DB::table('dropoff_parcels')->where('id', $p->id)->update(['storage_days' => 0, 'updated_at' => now()]);
+
+            return;
+        }
+        if ($p->status !== 'received' || ! $p->store_until || now()->greaterThanOrEqualTo($p->store_until)) {
+            throw new RuntimeException('This parcel is not in storage.');
+        }
+        DB::table('dropoff_parcels')->where('id', $p->id)->update(['store_until' => now(), 'updated_at' => now()]);
+        $this->dispatchNow((int) $p->shipment_id);
+    }
+
+    /** For order pages: the parcel's storage, or null when it has none. */
+    public static function storageFor(int $shipmentId): ?array
+    {
+        $p = DB::table('dropoff_parcels as p')->join('dropoff_centres as c', 'c.id', '=', 'p.dropoff_centre_id')->where('p.shipment_id', $shipmentId)
+            ->first(['p.status', 'p.storage_days', 'p.store_until', 'c.name']);
+        if (! $p || (int) $p->storage_days === 0) {
+            return null;
+        }
+        $storing = $p->status === 'received' && $p->store_until && now()->lessThan($p->store_until);
+
+        return ['days' => (int) $p->storage_days, 'store' => $p->name, 'until' => $p->store_until ? \Illuminate\Support\Carbon::parse($p->store_until)->toIso8601String() : null,
+            'storing' => $storing, 'can_release' => $storing || $p->status === 'expected'];
+    }
+
+    /** Every 15 minutes: parcels whose storage has ended go out for delivery. */
+    public function releaseDue(): int
+    {
+        $ids = DB::table('dropoff_parcels as p')->join('shipments as s', 's.id', '=', 'p.shipment_id')
+            ->where('p.status', 'received')->whereNotNull('p.store_until')->where('p.store_until', '<=', now())
+            ->whereIn('s.status', ['created', 'awaiting_dispatch'])->pluck('p.shipment_id');
+        foreach ($ids as $id) {
+            $this->dispatchNow((int) $id);
+        }
+
+        return $ids->count();
+    }
+
+    /** Where a parcel sits at the counter (A1, Back shelf 3). */
+    public function setShelf(int $centreId, string $code, ?string $shelf): void
+    {
+        $p = $this->find($centreId, $code);
+        DB::table('dropoff_parcels')->where('id', $p->id)->update(['shelf' => $shelf !== null && trim($shelf) !== '' ? mb_substr(strtoupper(trim($shelf)), 0, 20) : null, 'updated_at' => now()]);
+    }
+
+    private function dispatchNow(int $shipmentId): void
+    {
+        try {
+            app(\App\Modules\Dispatch\DispatchService::class)->start($shipmentId);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Dispatch after storage for shipment {$shipmentId}: {$e->getMessage()}");
+        }
     }
 
     private function tellCustomer(int $shipmentId): void
@@ -199,9 +273,15 @@ class DropOffService
     /** Looks a parcel up at this store by its tracking code or a package label code. */
     private function find(int $centreId, string $code): object
     {
+        // A parcel label's QR (scanned with a USB scanner or the camera) carries an opaque payload, not the code.
+        $raw = trim($code);
+        $byQr = str_starts_with($raw, \App\Modules\Tracking\ParcelCodes::QR_PREFIX) ? DB::table('packages')->where('qr_payload', $raw)->value('shipment_id') : null;
         $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code));
-        $shipmentId = DB::table('shipments')->where('tracking_code', $code)->value('id')
+        $shipmentId = $byQr ?? DB::table('shipments')->where('tracking_code', $code)->value('id')
             ?? DB::table('packages')->where('barcode', $code)->value('shipment_id');
+        if ($byQr) {
+            $code = (string) DB::table('shipments')->where('id', $byQr)->value('tracking_code');
+        }
         $p = $shipmentId ? DB::table('dropoff_parcels')->where('shipment_id', $shipmentId)->first() : null;
         if (! $p) {
             throw new RuntimeException("No parcel with code {$code} is booked to come through a store.");
@@ -215,9 +295,10 @@ class DropOffService
     }
 
     /** The sender hands the parcel in at the counter. The delivery is then offered to drivers. Returns the shipment id. */
-    public function receive(int $centreId, string $code, int $userId): int
+    public function receive(int $centreId, string $code, int $userId, ?string $shelf = null): int
     {
-        $shipmentId = DB::transaction(function () use ($centreId, $code, $userId) {
+        $stored = false;
+        $shipmentId = DB::transaction(function () use ($centreId, $code, $userId, $shelf, &$stored) {
             $p = $this->find($centreId, $code);
             $p = DB::table('dropoff_parcels')->where('id', $p->id)->lockForUpdate()->first();
             if ($p->status !== 'expected') {
@@ -227,17 +308,26 @@ class DropOffService
             if (in_array($status, ['cancelled', 'delivered', 'completed'], true)) {
                 throw new RuntimeException('This delivery was cancelled. Give the parcel back to the customer.');
             }
-            DB::table('dropoff_parcels')->where('id', $p->id)->update(['status' => 'received', 'received_at' => now(), 'received_by' => $userId, 'updated_at' => now()]);
+            $until = self::storeUntil(now(), (int) $p->storage_days);
+            $stored = $until !== null;
+            DB::table('dropoff_parcels')->where('id', $p->id)->update(['status' => 'received', 'received_at' => now(), 'received_by' => $userId, 'store_until' => $until,
+                'shelf' => $shelf !== null && trim($shelf) !== '' ? mb_substr(strtoupper(trim($shelf)), 0, 20) : null, 'updated_at' => now()]);
+            if ($until) {
+                $cust = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.id', $p->shipment_id)->first(['o.customer_id', 's.public_id', 's.tracking_code']);
+                if ($cust?->customer_id) {
+                    DB::afterCommit(fn () => $this->notifications->notify((int) $cust->customer_id, 'dropoff.stored', [
+                        'code' => $cust->tracking_code, 'until' => $until->copy()->setTimezone(config('app.timezone'))->format('D j M, g:i a'),
+                    ], "/orders/{$cust->public_id}"));
+                }
+            }
             $this->events->record((int) $p->shipment_id, 'at_dropoff_centre', null, null, 'user', $userId, ['centre_id' => $centreId]);
 
             return (int) $p->shipment_id;
         });
 
-        // After commit, as with payment: offer the job to drivers now that the parcel is there.
-        try {
-            app(\App\Modules\Dispatch\DispatchService::class)->start($shipmentId);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("Dispatch after drop-off for shipment {$shipmentId}: {$e->getMessage()}");
+        // After commit, as with payment: offer the job to drivers now that the parcel is there (unless it is in storage).
+        if (! $stored) {
+            $this->dispatchNow($shipmentId);
         }
 
         return $shipmentId;
@@ -289,7 +379,7 @@ class DropOffService
             ->where('p.dropoff_centre_id', $centreId)
             ->where(fn ($q) => $q->whereIn('p.status', ['expected', 'received'])->orWhere('p.collected_at', '>=', now()->startOfDay()))
             ->orderBy('p.created_at')
-            ->get(['p.id', 'p.status', 'p.received_at', 'p.collected_at', 'p.commission', 'p.created_at', 's.tracking_code', 's.status as shipment_status', 'u.name as sender', 'du.name as driver']);
+            ->get(['p.id', 'p.status', 'p.received_at', 'p.collected_at', 'p.commission', 'p.created_at', 'p.shelf', 'p.storage_days', 'p.store_until', 's.tracking_code', 's.status as shipment_status', 'u.name as sender', 'du.name as driver']);
 
         return [
             'expected' => $rows->where('status', 'expected')->values()->all(),

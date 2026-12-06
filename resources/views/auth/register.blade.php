@@ -32,13 +32,13 @@
                     <div class="row g-0">
                         <div class="col-lg-4 reg-side p-4 p-lg-5 d-flex flex-column justify-content-between">
                             <div>
-                                <h3 class="text-white">Create your account</h3>
-                                <p class="opacity-75">One account for sending parcels, running a delivery business or driving for a company.</p>
+                                <h3 class="text-white">{{ __('Create your account') }}</h3>
+                                <p class="opacity-75">{{ __('One account for sending parcels, running a delivery business or driving for a company.') }}</p>
                             </div>
                             <ul class="list-unstyled opacity-75 small mb-0 mt-4">
-                                <li class="mb-2"><i class="ri-checkbox-circle-line me-1"></i> Book and track deliveries</li>
-                                @if($marketplace)<li class="mb-2"><i class="ri-checkbox-circle-line me-1"></i> List your company, or ride on your own</li>@endif
-                                <li><i class="ri-checkbox-circle-line me-1"></i> Join the company that invited you</li>
+                                <li class="mb-2"><i class="ri-checkbox-circle-line me-1"></i> {{ __('Book and track deliveries') }}</li>
+                                @if($marketplace)<li class="mb-2"><i class="ri-checkbox-circle-line me-1"></i> {{ __('List your company, or ride on your own') }}</li>@endif
+                                <li><i class="ri-checkbox-circle-line me-1"></i> {{ __('Join the company that invited you') }}</li>
                             </ul>
                         </div>
                         <div class="col-lg-8">
@@ -50,60 +50,64 @@
                                 @endif
                                 <form method="POST" action="{{ route('register') }}" id="regForm">
                                     @csrf
-                                    <label class="form-label fw-medium">I am here to</label>
+                                    <label class="form-label fw-medium">{{ __('I am here to') }}</label>
                                     @php $chosen = old('intent', $intent); @endphp
                                     <div class="row g-2 mb-4">
                                         <div class="col-md-4">
                                             <input type="radio" class="btn-check" name="intent" id="iCustomer" value="customer" @checked($chosen === 'customer')>
-                                            <label class="intent" for="iCustomer"><i class="ri-box-3-line"></i><span><strong>Send things</strong><br><span class="small text-muted">Book and track deliveries</span></span></label>
+                                            <label class="intent" for="iCustomer"><i class="ri-box-3-line"></i><span><strong>{{ __('Send things') }}</strong><br><span class="small text-muted">{{ __('Book and track deliveries') }}</span></span></label>
                                         </div>
                                         @if($marketplace)
                                         <div class="col-md-4">
                                             <input type="radio" class="btn-check" name="intent" id="iProvider" value="provider" @checked($chosen === 'provider')>
-                                            <label class="intent" for="iProvider"><i class="ri-truck-line"></i><span><strong>Deliver</strong><br><span class="small text-muted">A company, a rider or a shopper</span></span></label>
+                                            <label class="intent" for="iProvider"><i class="ri-truck-line"></i><span><strong>{{ __('Deliver') }}</strong><br><span class="small text-muted">{{ __('A company, a rider or a shopper') }}</span></span></label>
                                         </div>
                                         @endif
                                         <div class="col-md-4">
                                             <input type="radio" class="btn-check" name="intent" id="iTeam" value="team" @checked($chosen === 'team')>
-                                            <label class="intent" for="iTeam"><i class="ri-team-line"></i><span><strong>Join a team</strong><br><span class="small text-muted">A company invited me</span></span></label>
+                                            <label class="intent" for="iTeam"><i class="ri-team-line"></i><span><strong>{{ __('Join a team') }}</strong><br><span class="small text-muted">{{ __('A company invited me') }}</span></span></label>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="radio" class="btn-check" name="intent" id="iMerchant" value="merchant" @checked($chosen === 'merchant')>
+                                            <label class="intent" for="iMerchant"><i class="ri-store-3-line"></i><span><strong>{{ __('Sell online') }}</strong><br><span class="small text-muted">{{ __('Connect my shop to deliveries') }}</span></span></label>
                                         </div>
                                     </div>
 
                                     <div class="row g-3">
                                         <div class="col-md-6">
-                                            <label for="name" class="form-label">Full name <span class="text-danger">*</span></label>
+                                            <label for="name" class="form-label">{{ __('Full name') }} <span class="text-danger">*</span></label>
                                             <input id="name" name="name" class="form-control apple-input @error('name') is-invalid @enderror" value="{{ old('name') }}" required autocomplete="name" maxlength="120">
                                         </div>
                                         <div class="col-md-6">
-                                            <label for="email" class="form-label">Email <span class="text-danger">*</span></label>
+                                            <label for="email" class="form-label">{{ __('Email') }} <span class="text-danger">*</span></label>
                                             <input id="email" type="email" name="email" class="form-control apple-input @error('email') is-invalid @enderror" value="{{ old('email') }}" required autocomplete="email" maxlength="190">
-                                            <div class="form-text" id="teamHint" @if($chosen !== 'team') hidden @endif>Use the email address the company sent the invitation to.</div>
+                                            <div class="form-text" id="teamHint" @if($chosen !== 'team') hidden @endif>{{ __('Use the email address the company sent the invitation to.') }}</div>
                                         </div>
                                         <div class="col-md-6">
-                                            <label for="phone" class="form-label">Phone number</label>
+                                            <label for="phone" class="form-label">{{ __('Phone number') }}</label>
                                             <input id="phone" name="phone" class="form-control apple-input @error('phone') is-invalid @enderror" value="{{ old('phone') }}" autocomplete="tel" maxlength="20">
                                         </div>
                                         <div class="col-md-6">
-                                            <label for="referral_code" class="form-label">Referral code</label>
+                                            <label for="referral_code" class="form-label">{{ __('Referral code') }}</label>
                                             <input id="referral_code" name="referral_code" class="form-control apple-input" value="{{ old('referral_code', request('ref')) }}" maxlength="16">
                                         </div>
                                         <div class="col-md-6">
-                                            <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                                            <label for="password" class="form-label">{{ __('Password') }} <span class="text-danger">*</span></label>
                                             <input id="password" type="password" name="password" class="form-control apple-input @error('password') is-invalid @enderror" required autocomplete="new-password" minlength="8">
                                         </div>
                                         <div class="col-md-6">
-                                            <label for="password_confirmation" class="form-label">Confirm password <span class="text-danger">*</span></label>
+                                            <label for="password_confirmation" class="form-label">{{ __('Confirm password') }} <span class="text-danger">*</span></label>
                                             <input id="password_confirmation" type="password" name="password_confirmation" class="form-control apple-input" required autocomplete="new-password" minlength="8">
                                         </div>
                                         <div class="col-12 form-check ms-1">
                                             <input class="form-check-input" type="checkbox" name="offers" value="1" id="offers" @checked(old('offers'))>
-                                            <label class="form-check-label small" for="offers">Send me offers and news</label>
+                                            <label class="form-check-label small" for="offers">{{ __('Send me offers and news') }}</label>
                                         </div>
                                     </div>
-                                    <button class="btn btn-primary w-100 apple-button mt-4" type="submit">Create account</button>
-                                    <p class="small text-muted text-center mt-2 mb-0">By creating an account you agree to our <a href="{{ route('terms') }}" target="_blank">terms</a> and <a href="{{ route('privacy') }}" target="_blank">privacy policy</a>.</p>
+                                    <button class="btn btn-primary w-100 apple-button mt-4" type="submit">{{ __('Create account') }}</button>
+                                    <p class="small text-muted text-center mt-2 mb-0">{{ __('By creating an account you agree to our') }} <a href="{{ route('terms') }}" target="_blank">{{ __('terms') }}</a> {{ __('and') }} <a href="{{ route('privacy') }}" target="_blank">{{ __('privacy policy') }}</a>.</p>
                                 </form>
-                                <p class="text-center text-muted mt-4 mb-0">Already have an account? <a href="{{ route('login') }}">Sign in</a></p>
+                                <p class="text-center text-muted mt-4 mb-0">{{ __('Already have an account?') }} <a href="{{ route('login') }}">{{ __('Sign in') }}</a></p>
                             </div>
                         </div>
                     </div>

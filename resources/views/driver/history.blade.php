@@ -13,6 +13,13 @@
         <div><div class="small text-muted">In your wallet</div><div class="fs-5 fw-semibold">{{ $naira($earn['wallet'] ?? 0) }}</div></div>
         <a href="{{ route('account.wallet') }}" class="btn btn-sm btn-outline-primary">Wallet and withdrawals</a>
     </div>
+    @if(count($weeks))
+    <x-cb.card title="Weekly statements" icon="ri-file-list-3-line" :flush="true" class="mb-3">
+        <div class="list-group list-group-flush">
+            @foreach($weeks as $w)<a class="list-group-item list-group-item-action d-flex justify-content-between" href="{{ route('driver.statement', $w['week']) }}"><span>{{ $w['label'] }} · {{ $w['count'] }} {{ $w['count'] === 1 ? 'job' : 'jobs' }}</span><strong>{{ $w['earned_text'] }}</strong></a>@endforeach
+        </div>
+    </x-cb.card>
+    @endif
     <x-cb.card title="Finished" icon="ri-check-double-line" :count="count($rows)" :flush="true">
         <div class="table-responsive"><table class="table align-middle mb-0">
             <thead><tr><th>Route</th><th class="text-end">Pay</th><th>Date</th></tr></thead>

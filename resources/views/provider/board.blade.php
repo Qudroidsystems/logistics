@@ -86,7 +86,7 @@
                                         <div class="d-flex justify-content-between"><a href="{{ route('provider.job', $j->public_id) }}" class="fw-semibold">{{ $j->order_number }}</a>
                                             <span class="badge bg-light text-dark">{{ str_replace('_', ' ', $j->status) }}</span></div>
                                         <div class="small">{{ $line($j->id, 'pickup') }} to {{ $line($j->id, 'dropoff') }}</div>
-                                        @if(($issues[$j->id] ?? 0) > 0)<span class="badge bg-danger">Driver reported a problem</span>@endif
+                                        @if(($issues[$j->id] ?? 0) > 0)<span class="badge bg-danger">Driver reported a problem</span>@endif @if(isset($late[$j->id]))<span class="badge bg-warning text-dark">Running late</span>@endif
                                     </div>
                                 @endforeach
                             </div>
@@ -107,7 +107,7 @@
             @forelse($moving as $j)
                 <tr>
                     <td><a href="{{ route('provider.job', $j->public_id) }}" class="fw-semibold">{{ $j->order_number }}</a>
-                        @if(($issues[$j->id] ?? 0) > 0)<div><span class="badge bg-danger">Driver reported a problem</span></div>@endif</td>
+                        @if(($issues[$j->id] ?? 0) > 0)<div><span class="badge bg-danger">Driver reported a problem</span></div>@endif @if(isset($late[$j->id]))<div><span class="badge bg-warning text-dark">Running late</span></div>@endif</td>
                     <td>{{ $driverOf[$j->id] ?? '—' }}</td>
                     <td><span class="badge bg-light text-dark">{{ str_replace('_', ' ', $j->status) }}</span></td>
                     <td class="small">{{ $line($j->id, 'pickup') }} to {{ $line($j->id, 'dropoff') }}</td>

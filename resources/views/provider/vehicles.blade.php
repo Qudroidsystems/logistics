@@ -12,7 +12,8 @@
             <span class="cb-meta-pill">{{ count($vehicles) }} {{ count($vehicles) === 1 ? 'vehicle' : 'vehicles' }}</span>
             @if($dueCount)<span class="cb-meta-pill">{{ $dueCount }} need attention</span>@endif
         </x-slot:pills>
-        @if(Route::has('provider.onboarding'))<x-slot:actions><a class="cb-hero-btn" href="{{ route('provider.onboarding') }}#vehicles"><i class="ri-add-line me-1"></i>Add a vehicle</a></x-slot:actions>@endif
+        @if(Route::has('provider.onboarding'))<x-slot:actions><a class="cb-hero-btn" href="{{ route('provider.onboarding') }}#vehicles"><i class="ri-add-line me-1"></i>Add a vehicle</a></x-slot:actions>
+        @endif
     </x-cb.hero>
     @include('provider._flash')
 

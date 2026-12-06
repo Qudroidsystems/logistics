@@ -36,6 +36,15 @@ return [
         'scheduled' => ['label' => 'Scheduled', 'hint' => 'Pick a date and time'],
     ],
 
+    // What kind of job: a parcel, furniture and appliances (big, needs an SUV or van, maybe two people), or picking up
+    // something bought on Facebook Marketplace or Kijiji from the seller. Price them with the "Kind of job" and
+    // "Second person" rules on the price list.
+    'item_kinds' => [
+        'parcel' => ['label' => 'Parcel', 'hint' => 'Boxes, bags, documents'],
+        'furniture' => ['label' => 'Furniture & appliances', 'hint' => 'Couches, tables, fridges, TVs', 'vehicles' => ['suv', 'van', 'pickup', 'truck']],
+        'marketplace' => ['label' => 'Marketplace pickup', 'hint' => 'Something you bought on Facebook Marketplace or Kijiji'],
+    ],
+
     // Item sizes: the weight used for per-kg rules and vehicle checks.
     'sizes' => [
         'small' => ['label' => 'Small', 'hint' => 'Envelopes, documents, a shoebox', 'weight_g' => 2_000],

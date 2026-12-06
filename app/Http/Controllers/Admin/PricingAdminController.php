@@ -29,6 +29,7 @@ class PricingAdminController extends Controller
         'fuel_surcharge' => 'Fuel surcharge (rate % and/or amount)',
         'item_size' => 'Item size (amount; pick the sizes it applies to)', 'vehicle' => 'Vehicle choice (amount; pick the vehicles it applies to)',
         'store_dropoff' => 'Dropped off at a partner store (amount taken off the price)',
+        'item_kind' => 'Kind of job (amount; pick furniture & appliances and/or marketplace pickup)', 'helper' => 'Second person to carry (amount)',
     ];
 
     // ---------------------------------------------------------------- promo codes and corporate discounts
@@ -235,7 +236,11 @@ class PricingAdminController extends Controller
             'from_km' => 'nullable|numeric|min:0', 'to_km' => 'nullable|numeric|gt:from_km', 'hours' => 'nullable|string|max:80',
             'days' => 'nullable|array', 'days.*' => 'integer|between:1,7', 'priority' => 'nullable|integer|min:0|max:100',
             'sizes' => 'nullable|array', 'sizes.*' => 'in:small,medium,large', 'vehicles' => 'nullable|array', 'vehicles.*' => 'string|max:24',
+            'kinds' => 'nullable|array', 'kinds.*' => 'in:furniture,marketplace',
         ]);
+        if ($d['kind'] === 'item_kind' && empty($d['kinds'])) {
+            return back()->withInput()->with('error', 'Pick the kinds of job this rule applies to.');
+        }
         if (in_array($d['kind'], ['item_size', 'vehicle'], true) && empty($d[$d['kind'] === 'item_size' ? 'sizes' : 'vehicles'])) {
             return back()->withInput()->with('error', $d['kind'] === 'item_size' ? 'Pick the sizes this rule applies to.' : 'Pick the vehicles this rule applies to.');
         }
@@ -245,6 +250,7 @@ class PricingAdminController extends Controller
             'days' => ! empty($d['days']) && $d['kind'] === 'weekend' ? array_map('intval', $d['days']) : null,
             'sizes' => $d['kind'] === 'item_size' ? array_values($d['sizes'] ?? []) : null,
             'vehicles' => $d['kind'] === 'vehicle' ? array_values($d['vehicles'] ?? []) : null,
+            'kinds' => $d['kind'] === 'item_kind' ? array_values($d['kinds'] ?? []) : null,
         ], fn ($v) => $v !== null && $v !== []);
         $amount = self::kobo($d['amount_naira'] ?? null);
         if ($d['kind'] === 'store_dropoff' && $amount) {

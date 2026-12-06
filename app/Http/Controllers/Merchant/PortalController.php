@@ -20,6 +20,69 @@ class PortalController extends Controller
     /** Delivery updates a merchant can subscribe to. */
     public const EVENTS = ['delivery.created', 'delivery.assigned', 'delivery.driver_arrived', 'delivery.picked_up', 'delivery.delivered', 'delivery.confirmed', 'delivery.failed', 'delivery.returned', 'delivery.disputed', 'delivery.dispute_resolved', 'delivery.cancelled'];
 
+    /** Self sign-up for online shops: the form. Anyone signed in who is not already a merchant. */
+    public function start(Request $request)
+    {
+        if ($this->mine($request)) {
+            return redirect()->route('merchant.home');
+        }
+
+        return view('merchant.start', ['pagetitle' => 'Set up your shop']);
+    }
+
+    /**
+     * Creates the shop as "pending": test keys and test deliveries work at once; live deliveries start when staff verify
+     * it (Ops > Merchants). Paid from a prepaid wallet until staff choose otherwise.
+     */
+    public function startStore(Request $request)
+    {
+        if ($this->mine($request)) {
+            return redirect()->route('merchant.home');
+        }
+        $d = $request->validate([
+            'display_name' => ['required', 'string', 'max:120'], 'legal_name' => ['nullable', 'string', 'max:160'],
+            'website' => ['nullable', 'url', 'max:200'], 'industry' => ['nullable', 'string', 'max:60'],
+            'support_email' => ['required', 'email', 'max:160'], 'support_phone' => ['required', 'string', 'max:24'],
+            'monthly_orders' => ['nullable', 'in:1-50,51-300,301-1000,1000+'], 'terms' => ['accepted'],
+        ]);
+        $userId = (int) $request->user()->id;
+        $id = DB::transaction(function () use ($d, $userId) {
+            $op = DB::table('operators')->insertGetId([
+                'public_id' => (string) \Illuminate\Support\Str::ulid(), 'type' => 'merchant', 'legal_name' => $d['legal_name'] ?: $d['display_name'],
+                'display_name' => $d['display_name'], 'slug' => \Illuminate\Support\Str::slug($d['display_name']).'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(4)),
+                'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $id = DB::table('merchants')->insertGetId([
+                'public_id' => (string) \Illuminate\Support\Str::ulid(), 'operator_id' => $op, 'merchant_code' => 'TMP-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(12)),
+                'display_name' => $d['display_name'], 'website' => $d['website'] ?? null, 'industry' => $d['industry'] ?? null,
+                'support_email' => $d['support_email'], 'support_phone' => $d['support_phone'], 'status' => 'pending', 'settlement_mode' => 'prepaid_wallet',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $prefix = (string) (json_decode((string) DB::table('platform_settings')->whereNull('operator_id')->where('key', 'merchant.code_prefix')->value('value'), true) ?: 'MC');
+            DB::table('merchants')->where('id', $id)->update(['merchant_code' => $prefix.'-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT)]);
+            DB::table('merchant_branding')->insert(['merchant_id' => $id, 'marketplace_display_name' => config('app.name'), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('operator_members')->insert(['operator_id' => $op, 'user_id' => $userId, 'role' => 'owner', 'status' => 'active', 'joined_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('users')->where('id', $userId)->update(['current_operator_id' => $op]);
+
+            return $id;
+        });
+        try {
+            $notify = app(\App\Modules\Notifications\NotificationService::class);
+            foreach (\App\Models\User::permission('Update vendor')->pluck('id') as $staff) {
+                $notify->notify((int) $staff, 'merchant.signed_up', ['merchant' => $d['display_name'], 'volume' => $d['monthly_orders'] ?? 'not given'], '/ops/merchants/'.$id);
+            }
+        } catch (\Throwable) {
+        }
+
+        return redirect()->route('merchant.api')->with('success', 'Your shop is set up. Create a test key and try a delivery now; live deliveries start once our team has checked your shop (usually within a working day).');
+    }
+
+    private function mine(Request $request): bool
+    {
+        return DB::table('operator_members as om')->join('merchants as m', 'm.operator_id', '=', 'om.operator_id')
+            ->where('om.user_id', $request->user()->id)->where('om.status', 'active')->exists();
+    }
+
     public function home(Request $request)
     {
         [$m, $role] = $this->ctx($request);
@@ -39,6 +102,19 @@ class PortalController extends Controller
             'hasHook' => DB::table('webhook_endpoints')->where('operator_id', $m->operator_id)->where('active', true)->exists(),
             'pagetitle' => $m->display_name,
         ]);
+    }
+
+    /** Their goods in the company's warehouses: what is on the shelf, what is held for deliveries, and the latest movements. */
+    public function stock(Request $request)
+    {
+        [$m] = $this->ctx($request);
+        $rows = DB::table('inventory_items as i')->leftJoin('inventory_stock as s', 's.item_id', '=', 'i.id')->leftJoin('warehouses as w', 'w.id', '=', 's.warehouse_id')
+            ->where('i.merchant_id', $m->id)->where('i.active', true)->orderBy('i.sku')
+            ->get(['i.id', 'i.sku', 'i.name', 'i.reorder_level', 'w.code', 'w.name as warehouse', 's.on_hand', 's.reserved']);
+        $moves = DB::table('inventory_movements as v')->join('inventory_items as i', 'i.id', '=', 'v.item_id')->join('warehouses as w', 'w.id', '=', 'v.warehouse_id')
+            ->where('i.merchant_id', $m->id)->orderByDesc('v.id')->limit(30)->get(['v.kind', 'v.qty', 'v.reserved_change', 'v.reference', 'v.created_at', 'i.sku', 'w.code']);
+
+        return view('merchant.stock', ['m' => $m, 'rows' => $rows, 'moves' => $moves, 'kinds' => \App\Modules\Warehouse\InventoryService::KIND_LABELS, 'pagetitle' => 'Stock']);
     }
 
     public function api(Request $request)

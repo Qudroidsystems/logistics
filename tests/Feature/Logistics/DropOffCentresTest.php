@@ -75,9 +75,13 @@ class DropOffCentresTest extends TestCase
         $dispatch->shouldReceive('start')->andReturn(1);
 
         // The price is cheaper from the store, and the trip starts there.
+        // Stores take documents and parcels only, and the sender confirms it isn't groceries, furniture or liquids.
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/public/quote', [
+            'dropoff_centre' => $centre->public_id, 'dropoff' => ['lat' => 43.47, 'lng' => -80.54], 'service' => 'same_day', 'size' => 'small',
+        ])->assertStatus(422);
         $q = $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/public/quote', [
             'dropoff_centre' => $centre->public_id, 'dropoff' => ['lat' => 43.47, 'lng' => -80.54, 'line1' => '200 University Ave W'],
-            'service' => 'same_day', 'size' => 'small',
+            'service' => 'same_day', 'size' => 'small', 'package_type' => 'document', 'items_ok' => true,
         ])->assertOk()->json();
         $this->assertSame(1_700, $q['subtotal']);
         $this->assertSame('Corner Mart', $q['centre']['name']);
@@ -128,7 +132,46 @@ class DropOffCentresTest extends TestCase
         $this->assertSame([1, 150, 150, 0], [(int) $st->parcels, (int) $st->earned, (int) $st->paid, (int) $st->owed]);
     }
 
-    public function test_other_stores_and_strangers_cannot_use_the_counter(): void
+    public function test_temporary_storage_and_shelves(): void
+    {
+        [$centre, $owner] = $this->approvedStore();
+        $dispatch = $this->mock(DispatchService::class);
+        $dispatch->shouldReceive('start')->andReturn(1);
+        $base = ['dropoff_centre' => $centre->public_id, 'dropoff' => ['lat' => 43.47, 'lng' => -80.54, 'line1' => '200 University Ave W'],
+            'service' => 'same_day', 'size' => 'medium', 'package_type' => 'parcel', 'items_ok' => true];
+        // No storage at this store yet: asking for it is refused.
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/public/quote', $base + ['storage_days' => 3])->assertStatus(422);
+        DB::table('dropoff_centres')->where('id', $centre->id)->update(['storage_daily_rate' => 500, 'storage_max_days' => 7]);
+        $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/public/quote', $base + ['storage_days' => 8])->assertStatus(422);
+        $q = $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/public/quote', $base + ['storage_days' => 3])->assertOk()->json();
+        $this->assertSame(1_700 + 1_500, $q['subtotal']);
+        $this->assertContains('Storage at the store', array_column($q['lines'], 'label'));
+
+        $agreement = $this->actingAs($this->customer, 'sanctum')->postJson('/api/v1/customer/instant-bookings', ['quote' => $q['quote'],
+            'dropoff_name' => 'Bo', 'dropoff_phone' => '5195550199', 'description' => 'Boxes'])->assertCreated()->json('agreement');
+        $this->fundCustomer($this->customer->id, 10_000);
+        $made = app(PaymentService::class)->payWithWallet((int) DB::table('agreements')->where('public_id', $agreement)->value('id'), $this->customer->id);
+        $code = DB::table('shipments')->where('id', $made['shipment_id'])->value('tracking_code');
+
+        // Received onto a shelf: stored for 3 days, so no driver yet.
+        $this->actingAs($owner)->post('/counter/receive', ['code' => $code, 'shelf' => 'b2'])->assertSessionHas('success');
+        $p = DB::table('dropoff_parcels')->where('shipment_id', $made['shipment_id'])->first();
+        $this->assertSame(['B2', 3], [$p->shelf, (int) $p->storage_days]);
+        $this->assertTrue(\App\Modules\DropOff\DropOffService::waitingForDropOff($made['shipment_id']));
+        $this->assertTrue(DB::table('notifications')->where(['notifiable_id' => $this->customer->id, 'type' => 'dropoff.stored'])->exists());
+        $this->actingAs($owner)->post('/counter/shelf', ['code' => $code, 'shelf' => 'c1'])->assertSessionHas('success');
+        $this->actingAs($owner)->get('/counter')->assertOk()->assertSee('Storing until');
+
+        // Not due yet: the 15-minute run leaves it; the customer asks for it now and a driver is found (dispatch starts).
+        $this->assertSame(0, app(\App\Modules\DropOff\DropOffService::class)->releaseDue());
+        $sid = DB::table('shipments')->where('id', $made['shipment_id'])->value('public_id');
+        $this->actingAs($this->makeUser('Stranger'), 'sanctum')->postJson("/api/v1/customer/shipments/{$sid}/release")->assertStatus(422);
+        $this->actingAs($this->customer, 'sanctum')->getJson("/api/v1/customer/orders/{$sid}")->assertOk()->assertJsonPath('storage.can_release', true);
+        $this->actingAs($this->customer, 'sanctum')->postJson("/api/v1/customer/shipments/{$sid}/release")->assertOk();
+        $this->assertFalse(\App\Modules\DropOff\DropOffService::waitingForDropOff($made['shipment_id']));
+    }
+
+        public function test_other_stores_and_strangers_cannot_use_the_counter(): void
     {
         [$centre] = $this->approvedStore();
         $this->actingAs($this->customer)->get('/counter')->assertForbidden();

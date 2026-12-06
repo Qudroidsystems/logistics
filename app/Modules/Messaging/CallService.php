@@ -26,13 +26,14 @@ class CallService
 
     public function enabled(): bool
     {
-        return in_array(config('services.calls.driver'), ['log', 'africastalking'], true);
+        return in_array(config('services.calls.driver'), ['log', 'africastalking', 'twilio'], true);
     }
 
     public static function gateway(): CallGateway
     {
         return match (config('services.calls.driver')) {
             'africastalking' => new AfricasTalkingCallGateway,
+            'twilio' => new TwilioCallGateway,
             default => new LogCallGateway,
         };
     }
@@ -109,6 +110,11 @@ class CallService
      */
     public function answer(array $p): string
     {
+        // Twilio posts its own field names (CallSid, CallStatus, …): read them as Africa's Talking's.
+        $twilio = isset($p['CallSid']);
+        if ($twilio) {
+            $p = TwilioCallGateway::normalise($p);
+        }
         $ref = (string) ($p['sessionId'] ?? '');
         if ((string) ($p['isActive'] ?? '1') === '0') {
             // The call has ended: keep how it went.
@@ -129,7 +135,8 @@ class CallService
         DB::table('call_logs')->where('id', $call->id)->update(['outcome' => 'connecting']);
         $number = config('services.calls.number');
 
-        return self::xml('<Dial phoneNumbers="+'.e($call->to_number).'"'.($number ? ' callerId="'.e($number).'"' : '').' />');
+        return self::xml($twilio ? TwilioCallGateway::dial($call->to_number, $number)
+            : '<Dial phoneNumbers="+'.e($call->to_number).'"'.($number ? ' callerId="'.e($number).'"' : '').' />');
     }
 
     /** Someone rang the shared number: connect them to the other person on their most recent live job. */

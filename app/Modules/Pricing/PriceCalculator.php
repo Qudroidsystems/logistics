@@ -25,6 +25,8 @@ namespace App\Modules\Pricing;
  *   fuel_surcharge rate_bp of the running subtotal and/or a flat amount, shown as its own line
  *   item_size     flat amount when the item size matches (condition: sizes = ['small'|'medium'|'large', ...])
  *   vehicle       flat amount when the chosen vehicle matches (condition: vehicles = vehicle type codes, e.g. ['suv'])
+ *   item_kind     flat amount when the kind of job matches (condition: kinds = ['furniture'|'marketplace', ...])
+ *   helper        flat amount when the customer asks for a second person to carry
  */
 class PriceCalculator
 {
@@ -95,6 +97,14 @@ class PriceCalculator
             $running = $rounded;
         }
 
+        // Fixed extras charged as they are (e.g. days of storage at a partner store): not scaled by vehicle or surge.
+        foreach ((array) ($input['extras'] ?? []) as $x) {
+            if ((int) ($x['amount'] ?? 0) > 0) {
+                $lines[] = ['label' => (string) $x['label'], 'amount' => (int) $x['amount']];
+                $running += (int) $x['amount'];
+            }
+        }
+
         $subtotal = $running;
         $discount = min($input['discount'], $subtotal);
         $taxable = $subtotal - $discount;
@@ -129,6 +139,8 @@ class PriceCalculator
             'vehicle' => in_array((string) ($in['vehicle_code'] ?? ''), (array) ($cond['vehicles'] ?? []), true) ? $amount : 0,
             // Usually negative: money off for handing the parcel in at a partner store.
             'store_dropoff' => ! empty($in['store_dropoff']) ? $amount : 0,
+            'item_kind' => in_array((string) ($in['item_kind'] ?? ''), (array) ($cond['kinds'] ?? []), true) ? $amount : 0,
+            'helper' => ! empty($in['helpers']) ? $amount : 0,
             default => 0,
         };
     }

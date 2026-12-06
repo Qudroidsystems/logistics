@@ -84,8 +84,13 @@ class ArrivalAlerts
             $n = 1 + DB::table('stop_alerts')->where('stop_id', $e['stop_id'])->where('kind', 'like', 'delay_%')->count();
             $this->eta->rebase($e['stop_id'], CarbonImmutable::now()->addMinutes($e['minutes']));
             if ($this->record($e, "delay_{$n}", 'sent', null)) {
-                $this->send($ship, $e, "delay_{$n}", 'delivery.delayed', ['when' => $e['label']],
-                    "The rider with delivery {$ship->order_number} is running late. Now expected in {$e['label']}.");
+                // With live-traffic routing the slip is traffic: say so, and warn dispatch so they can re-plan the driver's run.
+                $traffic = \App\Modules\Routing\RoutingEngine::trafficAware((string) $e['provider']);
+                $this->send($ship, $e, "delay_{$n}", $traffic ? 'delivery.delayed_traffic' : 'delivery.delayed', ['when' => $e['label']],
+                    "The rider with delivery {$ship->order_number} is ".($traffic ? 'held up in traffic' : 'running late').". Now expected in {$e['label']}.");
+                $this->notifications->notifyOperator((int) $ship->operator_id, $traffic ? 'dispatch.traffic_delay' : 'dispatch.delay', [
+                    'order' => $ship->order_number, 'when' => $e['label'], 'place' => $e['stop_type'] === 'pickup' ? 'the pickup' : 'the drop-off',
+                ], "/provider/jobs/{$ship->public_id}");
             }
         }
     }

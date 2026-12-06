@@ -18,6 +18,10 @@ Route::get('/geo/place', [\App\Http\Controllers\GeoController::class, 'place'])-
 
 // Legal pages and deleting an account (the public page is the link the app stores ask for).
 Route::view('/privacy', 'public.privacy', [])->name('privacy');
+Route::get('/faq', [\App\Http\Controllers\FaqController::class, 'show'])->name('faq');
+Route::get('/help/assistant', [\App\Http\Controllers\HelpAssistantController::class, 'show'])->name('help.assistant');
+Route::post('/help/assistant/ask', [\App\Http\Controllers\HelpAssistantController::class, 'ask'])->middleware('throttle:20,1')->name('help.assistant.ask');
+Route::post('/help/assistant/person', [\App\Http\Controllers\HelpAssistantController::class, 'person'])->middleware(['auth', 'throttle:5,1'])->name('help.assistant.person');
 Route::view('/terms', 'public.terms', [])->name('terms');
 Route::get('/delete-account', [\App\Http\Controllers\AccountDeletionController::class, 'info'])->name('delete-account');
 Route::post('/delete-account', [\App\Http\Controllers\AccountDeletionController::class, 'destroy'])->middleware(['auth', 'throttle:5,1'])->name('delete-account.destroy');
@@ -38,6 +42,7 @@ Route::middleware('auth')->prefix('counter')->name('counter')->group(function ()
     Route::get('/', [\App\Http\Controllers\Partner\CounterController::class, 'index']);
     Route::post('/receive', [\App\Http\Controllers\Partner\CounterController::class, 'receive'])->middleware('throttle:60,1')->name('.receive');
     Route::post('/collect', [\App\Http\Controllers\Partner\CounterController::class, 'collect'])->middleware('throttle:60,1')->name('.collect');
+    Route::post('/shelf', [\App\Http\Controllers\Partner\CounterController::class, 'shelf'])->middleware('throttle:120,1')->name('.shelf');
     Route::get('/statement/{month}', [\App\Http\Controllers\Partner\CounterController::class, 'statement'])->where('month', '\d{4}-\d{2}')->name('.statement');
     Route::post('/staff', [\App\Http\Controllers\Partner\CounterController::class, 'addStaff'])->middleware('throttle:10,1')->name('.staff');
 });

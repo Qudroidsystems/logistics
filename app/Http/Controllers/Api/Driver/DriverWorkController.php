@@ -177,7 +177,25 @@ class DriverWorkController extends Controller
 
     public function earnings(Request $request)
     {
-        return response()->json($this->drivers->earnings($this->driver($request)->id));
+        return response()->json($this->drivers->earnings($this->driver($request)->id)
+            + ['weeks' => app(\App\Modules\Drivers\DriverStatements::class)->recent((int) $this->driver($request)->id)]);
+    }
+
+    /** GET /v1/driver/rewards: running rewards with progress, badges and this week's leaderboard. */
+    public function rewards(Request $request)
+    {
+        return response()->json(app(\App\Modules\Drivers\RewardsService::class)->forDriver((int) $this->driver($request)->id));
+    }
+
+    /** GET /v1/driver/statements/{week}: one week's jobs and totals. */
+    public function statement(Request $request, string $week)
+    {
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $week), 404);
+        $s = app(\App\Modules\Drivers\DriverStatements::class)->build((int) $this->driver($request)->id, $week);
+        $s['jobs'] = array_map(fn ($j) => ['order' => $j->order_number, 'tracking_code' => $j->tracking_code, 'completed_at' => \Illuminate\Support\Carbon::parse($j->completed_at)->toIso8601String(),
+            'payout' => $j->payout_amount !== null ? (int) $j->payout_amount : null], $s['jobs']);
+
+        return response()->json($s);
     }
 
     // ----------------------------------------------------------------
@@ -202,6 +220,44 @@ class DriverWorkController extends Controller
             'quantity' => (int) $p->quantity, 'fragile' => (bool) $p->fragile, 'status' => $p->status,
             'of' => DB::table('packages')->where('shipment_id', $p->shipment_id)->count(),
         ]]);
+    }
+
+    /** GET /v1/driver/fuel: the vehicle the driver is using and its latest fills. */
+    public function fuel(Request $request)
+    {
+        $d = $this->driver($request);
+        $vid = \Illuminate\Support\Facades\DB::table('driver_profiles')->where('id', $d->id)->value('current_vehicle_id');
+        $v = $vid ? \Illuminate\Support\Facades\DB::table('vehicles')->where('id', $vid)->first(['id', 'public_id', 'plate', 'make', 'model', 'odometer_km']) : null;
+
+        return response()->json([
+            'vehicle' => $v ? ['id' => $v->public_id, 'plate' => $v->plate, 'name' => trim(($v->make ?? '').' '.($v->model ?? '')), 'odometer_km' => $v->odometer_km] : null,
+            'fills' => $v ? \Illuminate\Support\Facades\DB::table('vehicle_fuel_logs')->where('vehicle_id', $v->id)->orderByDesc('filled_on')->orderByDesc('id')->limit(10)
+                ->get(['filled_on', 'litres', 'cost_kobo', 'odometer_km', 'note'])->map(fn ($f) => ['date' => $f->filled_on, 'litres' => (float) $f->litres,
+                    'cost' => (int) $f->cost_kobo, 'cost_text' => \App\Support\Money::format((int) $f->cost_kobo, true), 'odometer_km' => $f->odometer_km, 'note' => $f->note]) : [],
+        ]);
+    }
+
+    /** POST /v1/driver/fuel {litres, cost (main unit, e.g. 45.20), odometer_km?, filled_on?, note?}: log a fill-up from the phone. */
+    public function logFuel(Request $request, \App\Modules\Fleet\VehicleCareService $care)
+    {
+        $d = $this->driver($request);
+        $data = $request->validate(['litres' => 'required|numeric|min:0.1|max:2000', 'cost' => 'required|numeric|min:0.01|max:100000000',
+            'odometer_km' => 'nullable|integer|min:0|max:5000000', 'filled_on' => 'nullable|date', 'note' => 'nullable|string|max:200']);
+        $vid = \Illuminate\Support\Facades\DB::table('driver_profiles')->where('id', $d->id)->value('current_vehicle_id');
+        $v = $vid ? \Illuminate\Support\Facades\DB::table('vehicles')->where('id', $vid)->first(['public_id', 'operator_id']) : null;
+        if (! $v) {
+            return response()->json(['error' => 'no_vehicle', 'message' => 'You have no vehicle assigned. Ask your dispatcher to assign one.'], 422);
+        }
+        try {
+            $care->logFuel((int) $v->operator_id, (string) $v->public_id, [
+                'litres' => $data['litres'], 'cost_kobo' => (int) (\App\Support\Money::toMinor((string) $data['cost']) ?? 0),
+                'odometer_km' => $data['odometer_km'] ?? null, 'filled_on' => $data['filled_on'] ?? 'today', 'note' => $data['note'] ?? null, 'driver_profile_id' => $d->id,
+            ], $request->user()->id);
+        } catch (\RuntimeException $e) {
+            return response()->json(['error' => 'invalid', 'message' => $e->getMessage()], 422);
+        }
+
+        return $this->fuel($request)->setStatusCode(201);
     }
 
     private function driver(Request $request): object

@@ -290,11 +290,14 @@ class WorkspaceController extends Controller
         $drivers = $live->pluck('name', 'shipment_id');
         $issues = DB::table('shipment_events')->whereIn('shipment_id', $moving->pluck('id'))->where('type', 'driver_issue')->where('created_at', '>', now()->subDay())
             ->selectRaw('shipment_id, count(*) as n')->groupBy('shipment_id')->pluck('n', 'shipment_id');
+        // Jobs running late in the last half hour (traffic or otherwise), from the arrival alerts.
+        $late = DB::table('stop_alerts as al')->join('shipment_stops as st', 'st.id', '=', 'al.stop_id')->whereIn('st.shipment_id', $moving->pluck('id'))
+            ->where('al.kind', 'like', 'delay_%')->where('al.created_at', '>', now()->subMinutes(30))->pluck('st.shipment_id')->flip();
         $line = fn ($id, $type) => optional(collect($stops[$id] ?? [])->firstWhere('type', $type))->line1
             ?? ($type === 'dropoff' ? optional(collect($stops[$id] ?? [])->last())->line1 : null);
 
         return $this->view('provider.board', $request, [
-            'waiting' => $waiting, 'waitingGroups' => $waitingGroups, 'moving' => $moving, 'driverOf' => $drivers, 'issues' => $issues, 'line' => $line,
+            'waiting' => $waiting, 'waitingGroups' => $waitingGroups, 'moving' => $moving, 'driverOf' => $drivers, 'issues' => $issues, 'late' => $late, 'line' => $line,
             'lanes' => $live->groupBy('user_id')->map(fn ($rows) => $rows->pluck('shipment_id')->all())->all(),
             'drivers' => app(ManualAssignmentService::class)->drivers($op->id), 'pagetitle' => 'Dispatch board',
         ], 'jobs');

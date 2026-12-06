@@ -27,6 +27,7 @@ class QuoteService
 
     public function quote(array $request): array
     {
+        \App\Support\Cash::check((int) ($request['cod_amount'] ?? 0));
         $when = isset($request['scheduled_for']) ? CarbonImmutable::parse($request['scheduled_for']) : CarbonImmutable::now();
 
         $plan = $this->findPlan($request, $when);
@@ -62,6 +63,8 @@ class QuoteService
             'rush' => (bool) ($request['rush'] ?? false),
             'size' => (string) ($request['size'] ?? ''),
             'store_dropoff' => (bool) ($request['store_dropoff'] ?? false),
+            'item_kind' => (string) ($request['item_kind'] ?? ''), 'helpers' => (bool) ($request['helpers'] ?? false),
+            'extras' => array_values(array_filter((array) ($request['extras'] ?? []), fn ($x) => is_array($x) && isset($x['label'], $x['amount']))),
             'vehicle_code' => isset($request['vehicle_type_id']) ? (string) DB::table('vehicle_types')->where('id', $request['vehicle_type_id'])->value('code') : '',
             'fragile' => (bool) ($request['fragile'] ?? false),
             'declared_value' => (int) ($request['declared_value'] ?? 0),

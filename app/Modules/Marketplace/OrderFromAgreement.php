@@ -99,7 +99,7 @@ class OrderFromAgreement
 
             // Booked to start at a partner store: the store expects it and dispatch waits for it (DropOffService).
             if (! empty($t['dropoff_centre_id'])) {
-                app(\App\Modules\DropOff\DropOffService::class)->expect($shipmentId, (int) $t['dropoff_centre_id'], (int) $a->price);
+                app(\App\Modules\DropOff\DropOffService::class)->expect($shipmentId, (int) $t['dropoff_centre_id'], (int) $a->price, (int) ($t['storage_days'] ?? 0));
             }
 
             // Arm the drop-off code and share links in the same transaction as the shipment.

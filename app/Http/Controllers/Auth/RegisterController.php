@@ -24,7 +24,7 @@ class RegisterController extends Controller
 {
     use RegistersUsers;
 
-    public const INTENTS = ['customer', 'provider', 'team'];
+    public const INTENTS = ['customer', 'provider', 'team', 'merchant'];
 
     protected $redirectTo = '/account';
 
@@ -70,6 +70,9 @@ class RegisterController extends Controller
                 'phone_number' => ! empty($data['phone']) ? AuthController::normalizePhone((string) $data['phone']) : null,
                 'password' => Hash::make($data['password']),
             ]);
+            if (\App\Support\Locale::multi()) {
+                $u->forceFill(['locale' => app()->getLocale()])->save();
+            }
             DB::table('customer_profiles')->insert([
                 'public_id' => (string) Str::ulid(), 'user_id' => $u->id, 'referral_code' => strtoupper(Str::random(8)),
                 'marketing_opt_in' => ! empty($data['offers']), 'marketing_changed_at' => isset($data['offers']) ? now() : null,
@@ -89,6 +92,9 @@ class RegisterController extends Controller
         }
         if ($intent === 'team') {
             return redirect()->route('account.invitations');
+        }
+        if ($intent === 'merchant') {
+            return redirect()->route('merchant.start');
         }
 
         // Signed up from "Book this" on the price form: carry on to the booking.

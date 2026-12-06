@@ -85,4 +85,21 @@ Schedule::call(fn () => app(\App\Modules\System\ErrorReports::class)->prune())->
 Schedule::call(fn () => app(\App\Modules\Drivers\DriverApplicationService::class)->pruneDeclined())->name('drivers:prune-declined')->dailyAt('03:40')->withoutOverlapping();
 
 // Recurring deliveries: book the trips coming up in the next day.
+// Demand forecast for the next 7 days (Ops > Demand forecast), every night.
+Schedule::call(fn () => app(\App\Modules\Insights\DemandForecast::class)->run())->name('forecast:run')->dailyAt('03:30')->withoutOverlapping(30);
+
+// Driver rewards: progress from finished jobs and bonuses paid, every hour.
+Schedule::call(fn () => app(\App\Modules\Drivers\RewardsService::class)->run())->name('rewards:run')->hourlyAt(20)->withoutOverlapping(30);
+
+// Drivers: last week's earnings statement, Monday morning.
+Schedule::call(fn () => app(\App\Modules\Drivers\DriverStatements::class)->sendLastWeek())->name('drivers:weekly-statements')->weeklyOn(1, '07:30')->withoutOverlapping(30);
+
+// Parcels kept in paid storage at a partner store go out for delivery when their time is up.
+Schedule::call(fn () => app(\App\Modules\DropOff\DropOffService::class)->releaseDue())->name('storage:release')->everyFifteenMinutes()->withoutOverlapping(10);
 Schedule::command('recurring:run')->everyFifteenMinutes()->withoutOverlapping(15);
+
+// Warehouse stock held for bookings that were cancelled or never paid goes back on sale.
+Schedule::call(fn () => app(\App\Modules\Warehouse\InventoryService::class)->releaseStale())->name('stock:release')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Delivery time prediction: learn how real trips compare with road time, per city, vehicle and time of week.
+Schedule::call(fn () => app(\App\Modules\Eta\EtaLearner::class)->learn())->name('eta:learn')->dailyAt('03:45')->withoutOverlapping(30);

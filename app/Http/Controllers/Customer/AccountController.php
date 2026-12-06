@@ -283,8 +283,21 @@ class AccountController extends Controller
             'terms' => \App\Modules\Marketplace\FailedDeliveryPolicy::describe(
                 ($j = DB::table('agreements')->where('id', $s->agreement_id ?? 0)->value('failed_delivery_policy')) ? json_decode($j, true) : null
             ),
+            'storage' => \App\Modules\DropOff\DropOffService::storageFor((int) $s->id),
+            'abroad' => \App\Modules\CrossBorder\CrossBorderService::forShipment((int) $s->id),
             'pagetitle' => 'Order',
         ]);
+    }
+
+    public function release(Request $request, string $shipment)
+    {
+        try {
+            app(\App\Modules\DropOff\DropOffService::class)->release($request->user()->id, $shipment);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Storage ended: we are finding a driver now.');
     }
 
     private function safeJson(callable $fn): array

@@ -36,6 +36,7 @@
             <div class="col-md-6 d-flex align-items-center gap-2 small">Weekend days: @foreach($dayNames as $n => $d)<label><input type="checkbox" name="days[]" value="{{ $n }}" @checked($n >= 6)> {{ $d }}</label>@endforeach</div>
             <div class="col-md-6 d-flex align-items-center gap-2 small">Item sizes: @foreach(\App\Modules\Booking\InstantQuoteService::sizes() as $k => $s)<label><input type="checkbox" name="sizes[]" value="{{ $k }}"> {{ $s['label'] }}</label>@endforeach</div>
             <div class="col-md-6 d-flex align-items-center gap-2 small flex-wrap">Vehicles: @foreach(\Illuminate\Support\Facades\DB::table('vehicle_types')->where('active', true)->orderBy('id')->pluck('name', 'code') as $code => $name)<label><input type="checkbox" name="vehicles[]" value="{{ $code }}"> {{ $name }}</label>@endforeach</div>
+            <div class="col-md-6 d-flex align-items-center gap-2 small">Kinds of job: @foreach(['furniture' => 'Furniture & appliances', 'marketplace' => 'Marketplace pickup'] as $k => $l)<label><input type="checkbox" name="kinds[]" value="{{ $k }}"> {{ $l }}</label>@endforeach</div>
             <div class="col-md-2"><button class="btn btn-primary w-100">Add rule</button></div>
         </form>
     </x-cb.card>

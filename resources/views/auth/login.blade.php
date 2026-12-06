@@ -496,8 +496,8 @@
                                 <div class="card auth-card bg-secondary h-100 border-0 shadow-none d-none d-sm-block mb-0">
                                     <div class="card-body py-5 d-flex justify-content-between flex-column">
                                         <div class="text-center">
-                                            <h3 class="text-white" style="animation: fadeInScale 0.6s ease;">Start your journey with us.</h3>
-                                            <p class="text-white opacity-75 fs-base">Commerce, shopping and logistics — one platform.</p>
+                                            <h3 class="text-white" style="animation: fadeInScale 0.6s ease;">{{ __('Start your journey with us.') }}</h3>
+                                            <p class="text-white opacity-75 fs-base">{{ __('Commerce, shopping and logistics — one platform.') }}</p>
                                         </div>
 
                                         <div class="auth-effect-main my-5 position-relative rounded-circle d-flex align-items-center justify-content-center mx-auto">
@@ -533,7 +533,7 @@
 
                                         <div class="text-center mt-2">
                                             <h5 class="fs-2xl fw-semibold" style="animation: fadeInScale 0.5s ease;">{{ config('app.name') }} Portal</h5>
-                                            <p class="text-muted">Sign in to continue</p>
+                                            <p class="text-muted">{{ __('Sign in to continue') }}</p>
                                         </div>
 
                                         <div class="p-2 mt-3">
@@ -548,7 +548,7 @@
                                                         <div class="d-flex align-items-center">
                                                             <i class="ri-alert-line me-2" style="font-size: 18px; color: #d97706;"></i>
                                                             <div>
-                                                                <strong style="color: #92400e;">Session Expired</strong>
+                                                                <strong style="color: #92400e;">{{ __('Session Expired') }}</strong>
                                                                 <p class="mb-0 small" style="color: #78350f;">{{ session('error') ?? 'Your session has expired. Please login again.' }}</p>
                                                             </div>
                                                         </div>
@@ -562,7 +562,7 @@
                                                         <div class="d-flex align-items-center">
                                                             <i class="ri-error-warning-line me-2" style="font-size: 18px;"></i>
                                                             <div>
-                                                                <strong>Please fix the following errors:</strong>
+                                                                <strong>{{ __('Please fix the following errors:') }}</strong>
                                                                 <ul class="mb-0 mt-1 ps-3 small">
                                                                     @foreach ($errors->all() as $error)
                                                                         <li>{{ $error }}</li>
@@ -575,7 +575,7 @@
                                                 @endif
 
                                                 <div class="mb-4">
-                                                    <label for="email" class="form-label">Email or phone number <span class="text-danger">*</span></label>
+                                                    <label for="email" class="form-label">{{ __('Email or phone number') }} <span class="text-danger">*</span></label>
                                                     <div class="position-relative">
                                                         <input type="text"
                                                                class="form-control apple-input @error('email') is-invalid @enderror"
@@ -596,10 +596,10 @@
 
                                                 <div class="mb-4">
                                                     <div class="d-flex justify-content-between align-items-center">
-                                                        <label class="form-label" for="password">Password <span class="text-danger">*</span></label>
+                                                        <label class="form-label" for="password">{{ __('Password') }} <span class="text-danger">*</span></label>
                                                         <span class="small">
                                                         @if (Route::has('password.request'))
-                                                            <a href="{{ route('password.request') }}" class="text-muted text-decoration-none">Forgot password?</a>
+                                                            <a href="{{ route('password.request') }}" class="text-muted text-decoration-none">{{ __('Forgot password?') }}</a>
                                                         @endif
                                                         </span>
                                                     </div>
@@ -609,7 +609,7 @@
                                                                class="form-control apple-input pe-5 @error('password') is-invalid @enderror"
                                                                name="password"
                                                                autocomplete="current-password"
-                                                               placeholder="Enter your password"
+                                                               placeholder="{{ __('Enter your password') }}"
                                                                required>
                                                         <button class="btn btn-link position-absolute end-0 top-0 text-decoration-none text-muted password-addon" type="button" id="password-addon">
                                                             <i class="ri-eye-fill align-middle"></i>
@@ -624,19 +624,19 @@
 
                                                 <div class="form-check mb-4">
                                                     <input class="form-check-input" type="checkbox" name="remember" id="remember" {{ old('remember') ? 'checked' : '' }}>
-                                                    <label class="form-check-label" for="remember">Remember me</label>
+                                                    <label class="form-check-label" for="remember">{{ __('Remember me') }}</label>
                                                 </div>
 
                                                 <div class="mt-4">
                                                     <button class="btn btn-primary w-100 apple-button" type="submit" id="loginButton">
-                                                        <span>Sign In</span>
+                                                        <span>{{ __('Sign In') }}</span>
                                                     </button>
                                                 </div>
                                             </form>
 
                                             <div class="text-center mt-4">
                                                 @if (Route::has('register'))
-                                                    <p class="mb-0 text-muted">New here? <a href="{{ route('register') }}" class="fw-semibold">Create an account</a></p>
+                                                    <p class="mb-0 text-muted">{{ __('New here?') }} <a href="{{ route('register') }}" class="fw-semibold">{{ __('Create an account') }}</a></p>
                                                 @endif
                                             </div>
                                         </div>

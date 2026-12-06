@@ -3,6 +3,12 @@
 return [
     // Database backups (Admin > Database Backups): copy each one off the server, and whether emails may carry the file.
     // Bot check on the public price form (App\Support\BotCheck); off when empty.
+    // The help assistant's AI answers (off when empty: it then answers from the FAQ only).
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+    ],
+
     'turnstile' => ['site_key' => env('TURNSTILE_SITE_KEY'), 'secret_key' => env('TURNSTILE_SECRET_KEY')],
 
     // Website analytics (partials/analytics): plausible (no cookies) | ga4 (after consent) | empty = off.
@@ -102,11 +108,12 @@ return [
 
     // Calls between rider and customer through one shared number, so neither sees the other's phone.
     'calls' => [
-        // off (default: the rider app dials directly, as before) | log (pretend, for testing) | africastalking
+        // off (default: the rider app dials directly, as before) | log (pretend, for testing) | africastalking (Nigeria)
+        // | twilio (Canada and most other countries; uses TWILIO_SID and TWILIO_AUTH_TOKEN, and the shared number must be a Twilio voice number)
         'driver' => env('CALLS_DRIVER', 'off'),
         // The shared number, in international form (+234...). Callers see this instead of the other phone.
         'number' => env('CALLS_NUMBER'),
-        // Put in the callback URL set on the number in the Africa's Talking dashboard: /api/v1/voice/{secret}
+        // Callback URL for the number (Africa's Talking dashboard, or Twilio "A call comes in"): https://yourdomain/api/v1/voice/{secret}
         'callback_secret' => env('CALLS_CALLBACK_SECRET'),
     ],
 

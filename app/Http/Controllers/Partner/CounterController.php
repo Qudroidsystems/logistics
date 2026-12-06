@@ -52,14 +52,30 @@ class CounterController extends Controller
     public function receive(Request $request)
     {
         $c = $this->centre($request);
-        $d = $request->validate(['code' => 'required|string|max:40']);
+        $d = $request->validate(['code' => 'required|string|max:40', 'shelf' => 'nullable|string|max:20']);
         try {
-            $this->dropoffs->receive($c->id, $d['code'], $request->user()->id);
+            $sid = $this->dropoffs->receive($c->id, $d['code'], $request->user()->id, $d['shelf'] ?? null);
         } catch (RuntimeException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
+        $until = \Illuminate\Support\Facades\DB::table('dropoff_parcels')->where('shipment_id', $sid)->value('store_until');
 
-        return back()->with('success', 'Received. Keep the parcel at the counter: a driver is being found to collect it.');
+        return back()->with('success', $until
+            ? 'Received into storage until '.\Illuminate\Support\Carbon::parse($until)->setTimezone(config('app.timezone'))->format('D j M').'. Keep it'.(! empty($d['shelf']) ? ' on shelf '.strtoupper($d['shelf']) : '').'; a driver is sent after that.'
+            : 'Received. Keep the parcel'.(! empty($d['shelf']) ? ' on shelf '.strtoupper($d['shelf']) : ' at the counter').': a driver is being found to collect it.');
+    }
+
+    public function shelf(Request $request)
+    {
+        $c = $this->centre($request);
+        $d = $request->validate(['code' => 'required|string|max:40', 'shelf' => 'nullable|string|max:20']);
+        try {
+            $this->dropoffs->setShelf($c->id, $d['code'], $d['shelf'] ?? null);
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Shelf saved.');
     }
 
     public function collect(Request $request)

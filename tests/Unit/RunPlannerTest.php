@@ -39,4 +39,18 @@ class RunPlannerTest extends TestCase
         ];
         $this->assertSame(['A-d', 'B-p', 'B-d'], RunPlanner::order(null, null, $stops));
     }
+
+    public function test_two_opt_fixes_a_greedy_zigzag(): void
+    {
+        // Points on a line east of the driver at 0, 1.0, 1.1 and 2.2 km… greedy from 0.55 goes 1.0, 1.1, then back to 0, then 2.2.
+        $p = fn ($key, $x) => ['key' => $key, 'job' => $key, 'seq' => 1, 'lat' => 0.0, 'lng' => $x];
+        $stops = [$p('A', 0.0), $p('B', 0.009), $p('C', 0.0099), $p('D', 0.02)];
+        $greedy = ['B', 'C', 'A', 'D'];
+        $better = RunPlanner::improve(0.0, 0.005, $greedy, $stops);
+        $len = function ($o) use ($stops) { $by = array_column($stops, null, 'key'); $d = 0; $x = 0.005; foreach ($o as $k) { $d += abs($by[$k]['lng'] - $x); $x = $by[$k]['lng']; } return $d; };
+        $this->assertLessThan($len($greedy), $len($better));
+        // Precedence still holds when it would otherwise be shorter to break it.
+        $pair = [['key' => 'P', 'job' => 'J', 'seq' => 1, 'lat' => 0.0, 'lng' => 0.02], ['key' => 'D', 'job' => 'J', 'seq' => 2, 'lat' => 0.0, 'lng' => 0.0]];
+        $this->assertSame(['P', 'D'], RunPlanner::improve(0.0, 0.0, ['P', 'D'], $pair));
+    }
 }

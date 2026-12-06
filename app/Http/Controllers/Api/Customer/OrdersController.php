@@ -74,7 +74,22 @@ class OrdersController extends Controller
                 ? DB::table('service_requests')->where('id', $agreement->request_id)->value('rush') : false),
             'discount' => (int) $s->discount, 'receipt_available' => $s->payment_status === 'paid',
             'files' => app(\App\Modules\Booking\RequestAttachments::class)->forShipment((int) $s->id),
+            // Temporary storage at a partner store: until when, and whether "Deliver now" is offered.
+            'storage' => \App\Modules\DropOff\DropOffService::storageFor((int) $s->id),
+            'abroad' => \App\Modules\CrossBorder\CrossBorderService::forShipment((int) $s->id),
         ]);
+    }
+
+    /** POST /v1/customer/shipments/{shipment}/release: end storage now and send it out. */
+    public function release(Request $request, string $shipment)
+    {
+        try {
+            app(\App\Modules\DropOff\DropOffService::class)->release($request->user()->id, $shipment);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     /** At a pickup point the receiver collects with a code once the parcel is there, whatever was agreed for a door. */

@@ -164,6 +164,27 @@ class PartnerController extends Controller
         }
     }
 
+    /** GET /inventory: the merchant's stock in the company's warehouses, by SKU. */
+    public function inventory(Request $request)
+    {
+        $client = $request->attributes->get('api_client');
+        if (! $client->merchant_id) {
+            return response()->json(['message' => 'This key is not linked to a merchant.'], 403);
+        }
+        $rows = \Illuminate\Support\Facades\DB::table('inventory_items as i')->leftJoin('inventory_stock as s', 's.item_id', '=', 'i.id')
+            ->leftJoin('warehouses as w', 'w.id', '=', 's.warehouse_id')
+            ->where('i.merchant_id', $client->merchant_id)->where('i.active', true)
+            ->when($request->query('sku'), fn ($q, $sku) => $q->where('i.sku', $sku))
+            ->orderBy('i.sku')->get(['i.sku', 'i.name', 'w.code', 'w.public_id as warehouse_id', 's.on_hand', 's.reserved']);
+
+        return response()->json(['data' => $rows->groupBy('sku')->map(fn ($g, $sku) => [
+            'sku' => $sku, 'name' => $g->first()->name,
+            'available' => (int) $g->sum(fn ($r) => (int) $r->on_hand - (int) $r->reserved),
+            'warehouses' => $g->filter(fn ($r) => $r->code)->map(fn ($r) => ['warehouse' => $r->code, 'warehouse_id' => $r->warehouse_id,
+                'on_hand' => (int) $r->on_hand, 'reserved' => (int) $r->reserved, 'available' => (int) $r->on_hand - (int) $r->reserved])->values(),
+        ])->values()]);
+    }
+
     private function validated(Request $request): array
     {
         return $request->validate($this->rules());
@@ -195,7 +216,10 @@ class PartnerController extends Controller
             'provider' => 'nullable|in:own', 'price' => 'nullable|integer|min:0|max:1000000000',
             // /quotes/options: the shop's own fee for its own team's options (used when the team lets the shop set it).
             'own_price' => 'nullable|integer|min:0|max:1000000000',
-            'pickup.line1' => 'required|string|max:255', 'pickup.lat' => 'required|numeric|between:-90,90', 'pickup.lng' => 'required|numeric|between:-180,180',
+            // Ship from stock in one of the company's warehouses: its code or id, and the SKUs. The pickup is then the warehouse.
+            'warehouse' => 'nullable|string|max:40', 'items' => 'required_with:warehouse|array|min:1|max:50',
+            'items.*.sku' => 'required_with:items|string|max:64', 'items.*.qty' => 'required_with:items|integer|min:1|max:10000',
+            'pickup.line1' => 'required_without:warehouse|string|max:255', 'pickup.lat' => 'required_without:warehouse|numeric|between:-90,90', 'pickup.lng' => 'required_without:warehouse|numeric|between:-180,180',
             'pickup.contact_name' => 'nullable|string|max:120', 'pickup.contact_phone' => 'nullable|string|max:24',
             'dropoff.line1' => 'required|string|max:255', 'dropoff.lat' => 'required|numeric|between:-90,90', 'dropoff.lng' => 'required|numeric|between:-180,180',
             'dropoff.contact_name' => 'nullable|string|max:120', 'dropoff.contact_phone' => 'nullable|string|max:24',
