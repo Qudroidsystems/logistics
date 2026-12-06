@@ -1,8 +1,5 @@
-@extends('public._layout', ['title' => (app()->getLocale() === 'fr' ? 'Conditions des livreurs' : 'Driver terms').' · '.$brand['name']])
+@extends('public._layout', ['title' => 'Driver terms · '.$brand['name']])
 @section('content')
-@if(app()->getLocale() === 'fr')
-@include('public.fr.drive-terms')
-@else
 <div class="container py-5" style="max-width: 760px">
     <div class="pub-card">
         <h1 class="h3 fw-bold">Driver terms</h1>
@@ -26,5 +23,4 @@
         <p class="small text-muted mt-4 mb-0">This is a general template. Have it reviewed by a lawyer for your province before you rely on it.</p>
     </div>
 </div>
-@endif
 @endsection

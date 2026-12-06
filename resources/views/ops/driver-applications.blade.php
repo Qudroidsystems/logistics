@@ -46,6 +46,16 @@
                     </div>
                 </div>
                 <div class="col-lg-4">
+                    @php $b = $bg[$a->id] ?? null; @endphp
+                    <div class="small mb-2 p-2 rounded {{ $b && $b->status === 'clear' ? 'bg-success-subtle' : 'bg-light' }}">
+                        <strong>Background check{{ $bgRequired ? ' (required)' : '' }}:</strong>
+                        @if($b){{ $bgStatuses[$b->status] ?? $b->status }}@if($b->summary) · {{ $b->summary }}@endif <a href="{{ route('ops.bg-checks', ['show' => 'all']) }}">details</a>
+                        @elseif($a->background_check_consent)not started
+                        @else<span class="text-muted">no consent given</span>@endif
+                        @if($canDecide && $a->status === 'new' && $a->background_check_consent && (! $b || in_array($b->status, ['cancelled', 'failed', 'consider'], true)))
+                            <form method="POST" action="{{ route('ops.driver-app.bg', $a->id) }}" class="mt-1">@csrf<button class="btn btn-sm btn-outline-primary">{{ $b ? 'Run a new check' : 'Start a check' }}</button></form>
+                        @endif
+                    </div>
                     @if($a->status === 'new' && $canDecide)
                         <form method="POST" action="{{ route('ops.driver-app.approve', $a->id) }}" class="mb-2">@csrf
                             @foreach($apps::CHECKS as $k => $label)

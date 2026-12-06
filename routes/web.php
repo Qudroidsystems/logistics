@@ -54,6 +54,8 @@ Route::post('/webhook/paystack', [PaymentWebhookController::class, 'paystack'])-
 Route::post('/webhook/opay', [PaymentWebhookController::class, 'opay'])->middleware('throttle:120,1')->name('webhook.opay');
 Route::post('/webhook/monnify', [PaymentWebhookController::class, 'monnify'])->middleware('throttle:120,1')->name('webhook.monnify');
 Route::post('/webhook/stripe', [PaymentWebhookController::class, 'stripe'])->middleware('throttle:120,1')->name('webhook.stripe');
+// Background-check results from a connected service (signed; see config/background_checks.php)
+Route::post('/webhook/background-checks/{provider}', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'callback'])->middleware('throttle:120,1')->name('webhook.background-checks');
 Route::get('/payment/callback', [PaymentWebhookController::class, 'callback'])->name('payments.callback');
 
 Route::middleware('auth')->group(function () {

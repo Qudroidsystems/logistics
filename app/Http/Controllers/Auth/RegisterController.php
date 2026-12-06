@@ -70,9 +70,6 @@ class RegisterController extends Controller
                 'phone_number' => ! empty($data['phone']) ? AuthController::normalizePhone((string) $data['phone']) : null,
                 'password' => Hash::make($data['password']),
             ]);
-            if (\App\Support\Locale::multi()) {
-                $u->forceFill(['locale' => app()->getLocale()])->save();
-            }
             DB::table('customer_profiles')->insert([
                 'public_id' => (string) Str::ulid(), 'user_id' => $u->id, 'referral_code' => strtoupper(Str::random(8)),
                 'marketing_opt_in' => ! empty($data['offers']), 'marketing_changed_at' => isset($data['offers']) ? now() : null,

@@ -11,12 +11,7 @@ class FaqController extends Controller
 {
     public static function published(): \Illuminate\Support\Collection
     {
-        // In the visitor's language; English entries until that language has its own.
-        $lang = app()->getLocale();
-        $q = fn (string $l) => DB::table('faq_entries')->where('published', true)->where('locale', $l)->orderBy('position')->orderBy('id')->get(['id', 'category', 'question', 'answer']);
-        $rows = $q($lang);
-
-        return $rows->isEmpty() && $lang !== 'en' ? $q('en') : $rows;
+        return DB::table('faq_entries')->where('published', true)->orderBy('position')->orderBy('id')->get(['id', 'category', 'question', 'answer']);
     }
 
     public function show()
@@ -40,19 +35,16 @@ class FaqController extends Controller
     {
         $this->check($request);
 
-        return view('ops.faq', ['rows' => DB::table('faq_entries')->orderBy('locale')->orderBy('position')->orderBy('id')->get(), 'languages' => \App\Support\Locale::supported(), 'pagetitle' => 'FAQ']);
+        return view('ops.faq', ['rows' => DB::table('faq_entries')->orderBy('position')->orderBy('id')->get(), 'pagetitle' => 'FAQ']);
     }
 
     public function save(Request $request, ?int $entry = null)
     {
         $this->check($request);
-        $d = $request->validate(['category' => 'required|string|max:60', 'question' => 'required|string|max:200', 'answer' => 'required|string|max:3000', 'locale' => 'nullable|in:'.implode(',', \App\Support\Locale::supported()),
+        $d = $request->validate(['category' => 'required|string|max:60', 'question' => 'required|string|max:200', 'answer' => 'required|string|max:3000',
             'position' => 'nullable|integer|min:0|max:65000', 'published' => 'nullable|boolean']);
         $row = ['category' => trim($d['category']), 'question' => trim($d['question']), 'answer' => trim($d['answer']),
             'position' => (int) ($d['position'] ?? 0), 'published' => $request->boolean('published'), 'updated_at' => now()];
-        if (! empty($d['locale']) || ! $entry) {
-            $row['locale'] = $d['locale'] ?? \App\Support\Locale::default();
-        }
         if ($entry) {
             DB::table('faq_entries')->where('id', $entry)->update($row);
         } else {

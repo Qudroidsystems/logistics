@@ -27,6 +27,8 @@ class DriverApplicationsController extends Controller
             'counts' => DB::table('driver_applications')->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
             'status' => $status, 'canDecide' => $request->user()->can('Approve driver'), 'ready' => Apps::operatorId() !== null,
             'fleet' => Apps::operatorId() ? DB::table('operators')->where('id', Apps::operatorId())->value('display_name') : null,
+            'bg' => rescue(fn () => DB::table('background_checks')->whereNotNull('driver_application_id')->orderBy('id')->get()->keyBy('driver_application_id'), collect(), false),
+            'bgStatuses' => \App\Modules\Verification\BackgroundChecks\BackgroundCheckService::STATUSES, 'bgRequired' => (bool) config('background_checks.required'),
             'pagetitle' => 'Driver applications',
         ]);
     }

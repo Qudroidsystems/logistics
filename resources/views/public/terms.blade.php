@@ -3,11 +3,8 @@
     $ca = config('region.country') === 'CA';
     $contact = config('booking.contact_email') ?: config('mail.from.address');
 @endphp
-@extends('public._layout', ['title' => (app()->getLocale() === 'fr' ? 'Conditions d\'utilisation' : 'Terms of service').' · '.$brand['name']])
+@extends('public._layout', ['title' => 'Terms of service · '.$brand['name']])
 @section('content')
-@if(app()->getLocale() === 'fr')
-@include('public.fr.terms')
-@else
 <div class="container py-5" style="max-width: 820px">
 <div class="pub-card legal">
 <h1 class="h3 fw-bold">Terms of service</h1>
@@ -49,5 +46,4 @@
 <p class="small text-muted mt-4 mb-0">This is a template drafted for {{ $brand['name'] }}. Have it reviewed by a lawyer before you rely on it, especially the liability amount.</p>
 </div>
 </div>
-@endif
 @endsection

@@ -26,7 +26,5 @@ return [
     'subdivisions' => $p['subdivisions'],
     'tax' => $p['tax'],
     // Drivers collect cash on delivery? Off in Canada (every delivery paid online), on in Nigeria. PAYMENTS_ALLOW_COD overrides.
-    // REGION_LANGUAGES=en,fr overrides the preset. Only en and fr have translations.
-    'languages' => array_values(array_intersect(array_map('trim', explode(',', (string) env('REGION_LANGUAGES', implode(',', $p['languages'] ?? ['en'])))), ['en', 'fr'])) ?: ['en'],
     'cash_on_delivery' => filter_var(env('PAYMENTS_ALLOW_COD', $p['cash_on_delivery'] ?? true), FILTER_VALIDATE_BOOLEAN),
 ];

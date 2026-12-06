@@ -16,6 +16,7 @@ window.qEstimate = (function () {
         var routeNote = r.route.provider === 'osrm' ? 'road route' : r.route.provider === 'manual' ? 'distance you entered' : 'estimated from straight-line distance (no road route available)';
         el.innerHTML = warn +
             '<div class="d-flex justify-content-between align-items-baseline"><span class="text-muted">Suggested price</span><span class="fs-3 fw-bold">' + naira(r.suggested_price) + '</span></div>' +
+            (r.smart ? '<div class="cb-banner info mb-2"><i class="ri-lightbulb-flash-line"></i><div><strong>Best price, based on past offers: ' + naira(r.smart.price) + '</strong> (about ' + Math.round(r.smart.chance * 100) + '% chance the customer accepts). At the suggested price the chance is about ' + Math.round(r.smart.chance_at_suggested * 100) + '%. Learned from ' + r.smart.based_on + ' past negotiations on the platform.</div></div>' : '') +
             '<div class="small text-muted mb-2">' + (r.distance_m / 1000).toFixed(1) + ' km, about ' + Math.max(1, Math.round(r.duration_s / 60)) + ' min (' + routeNote + '). ' + methodName[r.method] + ', profile "' + esc(r.profile.name) + '" v' + r.profile.version + '.' + (r.min_fee_applied ? ' Your minimum fee applied.' : '') + '</div>' +
             '<table class="table table-sm mb-2"><tbody>' + rows(r.costs) +
             '<tr class="fw-semibold"><td>Operating cost</td><td class="text-end">' + naira(r.operating_cost) + '</td></tr>' + rows(r.surcharges) +

@@ -135,7 +135,10 @@ class ProviderCostingService
             'created_at' => now(),
         ]);
 
-        return ['estimate' => $publicId, 'profile' => ['id' => $profile->public_id, 'name' => $profile->name, 'version' => (int) $profile->version], 'route' => $route] + $result;
+        // Learned from past negotiations: the price with the best expected profit, and the chance of winning.
+        $smart = rescue(fn () => app(\App\Modules\Insights\Learning\PriceLearner::class)->suggest((int) $result['suggested_price'], (int) $result['operating_cost']), null, false);
+
+        return ['estimate' => $publicId, 'profile' => ['id' => $profile->public_id, 'name' => $profile->name, 'version' => (int) $profile->version], 'route' => $route, 'smart' => $smart] + $result;
     }
 
     /** An estimate for a customer's request, routed over the request's own pickup and drop-off. */

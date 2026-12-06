@@ -61,7 +61,7 @@ class InstantQuoteService
             'services' => collect((array) config('booking.services'))->filter(fn ($v, $k) => isset($services[$k]))
                 ->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'] ?? '')] + $v)->values()->all(),
             'sizes' => collect(self::sizes())->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'])])->values()->all(),
-            'item_kinds' => collect((array) config('booking.item_kinds', []))->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'] ?? '')])->values()->all(),
+            'item_kinds' => collect((array) config('booking.item_kinds', []))->map(fn ($v, $k) => ['code' => $k, 'label' => __($v['label']), 'hint' => __($v['hint'] ?? ''), 'vehicles' => $v['vehicles'] ?? null])->values()->all(),
             'vehicles' => collect((array) config('booking.vehicles'))->filter(fn ($c) => isset($vehicles[$c]))
                 ->map(fn ($c) => ['code' => $c, 'name' => $vehicles[$c]->name, 'max_kg' => (int) round($vehicles[$c]->max_weight_g / 1000)])->values()->all(),
             'currency' => Money::forClient(),

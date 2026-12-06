@@ -109,6 +109,10 @@ class DriverApplicationService
             if ($a->insurance_expires_on && \Illuminate\Support\Carbon::parse($a->insurance_expires_on)->isPast()) {
                 throw new RuntimeException('The insurance has expired.');
             }
+            if (config('background_checks.required')
+                && ! \App\Modules\Verification\BackgroundChecks\BackgroundCheckService::passes(app(\App\Modules\Verification\BackgroundChecks\BackgroundCheckService::class)->latestFor($id))) {
+                throw new RuntimeException('A clear background check is needed before approval. Open one on this application and record the result.');
+            }
 
             $user = $a->user_id ? User::find($a->user_id) : User::where('email', $a->email)->first();
             $isNew = ! $user;

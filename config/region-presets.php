@@ -41,8 +41,6 @@ return [
         'payout_method' => 'paystack',
         // Whether drivers may collect cash on delivery (PAYMENTS_ALLOW_COD overrides).
         'cash_on_delivery' => true,
-        // Languages customers can pick on the website and in messages; the first is the default.
-        'languages' => ['en'],
         // Vehicles customers can pick on the instant price form (vehicle_types codes).
         'quote_vehicles' => ['motorbike', 'car', 'van'],
     ],
@@ -69,7 +67,6 @@ return [
         // applies to delivery services, must be added by setting the city's rate). Check rates with your accountant.
         'payout_method' => 'etransfer',
         'cash_on_delivery' => false,
-        'languages' => ['en', 'fr'],
         'quote_vehicles' => ['sedan', 'suv', 'van'],
         'tax' => ['name' => 'HST', 'rate_bp' => 1300, 'by_subdivision' => [
             'ON' => ['name' => 'HST', 'rate_bp' => 1300], 'NB' => ['name' => 'HST', 'rate_bp' => 1500], 'NL' => ['name' => 'HST', 'rate_bp' => 1500],

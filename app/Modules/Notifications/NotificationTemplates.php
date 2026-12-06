@@ -51,6 +51,7 @@ class NotificationTemplates
         'inventory.low_stock' => ['title' => 'Running low: {name}', 'body' => 'Only {available} of {sku} ({name}) left to sell. Send more stock to the warehouse.', 'email' => true],
         'crossborder.at_hub' => ['title' => 'Your parcel is at our export hub', 'body' => 'Order {order} reached our export hub. We prepare it for customs and send it on; we will tell you when it leaves.', 'email' => true],
         'crossborder.update' => ['title' => '{stage}: order {order}', 'body' => 'Your parcel to {country}: {stage}. {note} {tracking}', 'email' => true],
+        'driver.background_check_due' => ['title' => 'Background check to renew: {name}', 'body' => "{name}'s background check is valid until {date}. Run a new one in Ops > Background checks.", 'email' => true],
         'driver.reward' => ['title' => 'Bonus earned: {amount}', 'body' => 'You earned {amount} from "{name}". It is in your wallet.', 'email' => false],
         'driver.weekly_statement' => ['title' => 'Your week: {earned}', 'body' => '{week}: {jobs} job(s) finished, {earned} earned. Wallet now {wallet}. Open your statement for the details.', 'email' => true],
         'dropoff.statement' => ['title' => 'Your {month} statement', 'body' => '{store}: {parcels} parcel(s) handed to drivers in {month}, earning {earned}. Paid to you that month: {paid}. Still owed today: {owed}.', 'email' => true],

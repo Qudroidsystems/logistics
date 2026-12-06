@@ -105,7 +105,7 @@ class HelpAssistant
             ."using ONLY the facts below. Never invent prices, times, policies or order details. If the facts don't answer it, or the customer wants a refund, "
             ."a complaint handled, an address changed or anything you can't do, say a person will help and end your reply with ".self::HANDOFF.". "
             ."Never ask for card numbers or passwords."
-            .(app()->getLocale() === 'fr' ? ' Reply in French (Canadian French is fine), whatever language the facts are in.' : '')."\n\n".$facts;
+."\n\n".$facts;
         $messages = [];
         foreach (array_slice($history, -6) as $h) {
             $messages[] = ['role' => $h['role'] === 'assistant' ? 'assistant' : 'user', 'content' => mb_substr((string) $h['text'], 0, 1000)];

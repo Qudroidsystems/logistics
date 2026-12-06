@@ -313,7 +313,7 @@ class DispatchService
         return null;
     }
 
-    /** Higher is better. Distance dominates; rating, acceptance and idle time break ties. */
+    /** Higher is better. Distance dominates; rating, acceptance and idle time break ties; a learned acceptance chance joins in when trained. */
     private function score(object $d, int $radius): array
     {
         $distance = 1 - min(1, $d->distance_m / $radius);
@@ -322,8 +322,11 @@ class DispatchService
         $idle = min(1, $d->idle_s / 1800);
 
         $parts = ['distance' => round($distance * 50, 2), 'rating' => round($rating * 20, 2), 'acceptance' => round($acceptance * 20, 2), 'idle' => round($idle * 10, 2)];
+        // Learned from past offers: how likely this driver is to accept. Blended in once there is enough history.
+        $chance = app(\App\Modules\Insights\Learning\DispatchLearner::class)->chance($parts);
+        $rule = array_sum($parts);
 
-        return [array_sum($parts), $parts];
+        return [\App\Modules\Insights\Learning\DispatchLearner::blend($rule, $chance), $parts + ['rule_score' => round($rule, 2)] + ($chance !== null ? ['accept_chance' => $chance] : [])];
     }
 
     private function toManualQueue(object $run, object $shipment, string $alert): void

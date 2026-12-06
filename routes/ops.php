@@ -71,6 +71,10 @@ Route::middleware('auth')->prefix('ops')->name('ops.')->group(function () {
     Route::get('/driver-applications', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'index'])->name('driver-apps');
     Route::get('/driver-applications/{application}/files/{kind}', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'file'])->whereNumber('application')->name('driver-app.file');
     Route::post('/driver-applications/{application}/approve', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'approve'])->whereNumber('application')->name('driver-app.approve');
+    Route::post('/driver-applications/{application}/background-check', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'open'])->whereNumber('application')->name('driver-app.bg');
+    Route::get('/background-checks', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'index'])->name('bg-checks');
+    Route::post('/background-checks/{check}', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'record'])->whereNumber('check')->name('bg-checks.record');
+    Route::get('/background-checks/{check}/report', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'report'])->whereNumber('check')->name('bg-checks.report');
     Route::post('/driver-applications/{application}/decline', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'decline'])->whereNumber('application')->name('driver-app.decline');
     Route::get('/plans', [\App\Http\Controllers\Admin\PlansController::class, 'index'])->name('plans');
     Route::post('/plans/{plan}', [\App\Http\Controllers\Admin\PlansController::class, 'update'])->whereNumber('plan')->name('plan.update');
@@ -101,7 +105,7 @@ Route::middleware('auth')->prefix('ops')->name('ops.')->group(function () {
     Route::get('/ratings', [C::class, 'ratings'])->middleware('can:View rating')->name('ratings');
     Route::post('/ratings/{rating}/moderate', [C::class, 'moderate'])->middleware('can:Moderate rating')->whereNumber('rating')->name('rating.moderate');
 
-    Route::get('/risk', [C::class, 'risk'])->middleware('can:Manage fraud flags')->name('risk');
+    Route::get('/risk', [\App\Http\Controllers\Admin\RiskController::class, 'index'])->middleware('can:Manage fraud flags')->name('risk');
     Route::post('/risk/{event}/review', [C::class, 'reviewRisk'])->middleware('can:Manage fraud flags')->whereNumber('event')->name('risk.review');
 
     Route::get('/cities', [Z::class, 'index'])->middleware('can:View zone')->name('cities');

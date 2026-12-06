@@ -22,7 +22,6 @@ class AppConfigController extends Controller
                 'tiles' => \App\Modules\Maps\Geocoder::tiles(), 'address_type_ahead' => app(\App\Modules\Maps\Geocoder::class)->typeAhead(),
                 // Whether bookings may ask the driver to collect cash (hide cash-on-delivery fields when false).
                 'cash_on_delivery' => \App\Support\Cash::allowed(),
-                'languages' => \App\Support\Locale::supported(),
             ],
         ]);
     }

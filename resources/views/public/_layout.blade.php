@@ -19,7 +19,6 @@
 @if($brand['logo_url'])<meta property="og:image" content="{{ $brand['logo_url'] }}">@endif
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="{{ asset('favicon.ico') }}">
-@if(\App\Support\Locale::multi() && ! ($noindex ?? false))@foreach(\App\Support\Locale::supported() as $l)<link rel="alternate" hreflang="{{ $l }}" href="{{ url()->current() }}?lang={{ $l }}">@endforeach @endif
 @include('partials.analytics')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <style>
@@ -46,9 +45,6 @@
         <div class="d-flex gap-2 align-items-center">
             <a class="btn btn-sm btn-link text-decoration-none d-none d-md-inline" href="{{ route('business') }}">{{ __('For business') }}</a>
             <a class="btn btn-sm btn-link text-decoration-none d-none d-sm-inline" href="{{ route('track.lookup') }}">{{ __('Track') }}</a>
-            @if(\App\Support\Locale::multi())
-                @foreach(\App\Support\Locale::supported() as $l)@if($l !== app()->getLocale())<a class="btn btn-sm btn-link text-decoration-none" href="{{ request()->fullUrlWithQuery(['lang' => $l]) }}" hreflang="{{ $l }}" lang="{{ $l }}">{{ \App\Support\Locale::NAMES[$l] }}</a>@endif @endforeach
-            @endif
             @auth
                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('account.dashboard') }}">{{ __('My account') }}</a>
             @else

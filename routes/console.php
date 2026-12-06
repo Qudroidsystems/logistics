@@ -103,3 +103,11 @@ Schedule::call(fn () => app(\App\Modules\Warehouse\InventoryService::class)->rel
 
 // Delivery time prediction: learn how real trips compare with road time, per city, vehicle and time of week.
 Schedule::call(fn () => app(\App\Modules\Eta\EtaLearner::class)->learn())->name('eta:learn')->dailyAt('03:45')->withoutOverlapping(30);
+
+// Learning from your own data: who accepts offers, how price affects winning, and unusual patterns for risk review.
+Schedule::call(fn () => app(\App\Modules\Insights\Learning\DispatchLearner::class)->train())->name('learn:dispatch')->dailyAt('04:00')->withoutOverlapping(60);
+Schedule::call(fn () => app(\App\Modules\Insights\Learning\PriceLearner::class)->train())->name('learn:pricing')->dailyAt('04:10')->withoutOverlapping(60);
+Schedule::call(fn () => app(\App\Modules\Insights\Learning\AnomalyScanner::class)->scan())->name('risk:scan')->dailyAt('04:20')->withoutOverlapping(60);
+
+// Background checks that run out within 30 days or today: tell the staff who approve drivers.
+Schedule::call(fn () => app(\App\Modules\Verification\BackgroundChecks\BackgroundCheckService::class)->renewals())->name('background-checks:renewals')->dailyAt('08:05');
