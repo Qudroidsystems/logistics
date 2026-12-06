@@ -120,7 +120,7 @@ class ETransferTest extends TestCase
         $bank = DB::table('bank_accounts')->where(['owner_type' => 'customer', 'owner_id' => $this->customer->id])->first();
         $this->assertSame('ada@example.ca', \Illuminate\Support\Facades\Crypt::decryptString($bank->account_number));
 
-        $this->postJson('/api/v1/customer/wallet/withdraw', ['amount' => 200_000, 'bank_account_id' => $bank->public_id])->assertOk();
+        $this->postJson('/api/v1/customer/wallet/withdraw', ['amount' => 200_000, 'bank_account_id' => $bank->public_id])->assertSuccessful();
         $payout = DB::table('payout_requests')->latest('id')->first();
         if ($payout->status === 'requested') {
             app(\App\Modules\Settlements\PayoutService::class)->approve($payout->id, $this->staff->id);

@@ -178,9 +178,6 @@ class CourierDeliveryService
                 ['status' => 'awaiting_dispatch', 'updated_at' => now()],
                 $collect > 0 ? ['requires_cod' => true, 'cod_amount' => $collect] : []
             ));
-            if ($collect > 0) {
-                DB::table('orders')->where('id', $made['order_id'])->update(['cod_amount' => $collect, 'updated_at' => now()]);
-            }
             $this->dispatch->start($made['shipment_id']);
 
             return $this->present(DB::table('agreements')->find($agreementId), null);

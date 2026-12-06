@@ -354,6 +354,10 @@ class ProviderOnboardingService
             if ($type === 'independent_driver' && ! $this->hasVehicleWithRegistration($opId, ['approved'])) {
                 throw new RuntimeException('Approve the vehicle registration document first.');
             }
+            if (config('background_checks.required_for_providers') && in_array($type, ['independent_driver', 'company'], true)
+                && ! \App\Modules\Verification\BackgroundChecks\BackgroundCheckService::passes(app(\App\Modules\Verification\BackgroundChecks\BackgroundCheckService::class)->latestForProvider($opId))) {
+                throw new RuntimeException('A clear background check on the '.($type === 'company' ? 'owner' : 'rider').' is needed first. Start one on this application.');
+            }
 
             DB::table('operators')->where('id', $opId)->update(['status' => 'active', 'approved_at' => now(), 'approved_by' => $staffId, 'updated_at' => now()]);
             DB::table('provider_applications')->where('operator_id', $opId)->update(['status' => 'approved', 'reviewed_by' => $staffId, 'reviewed_at' => now(), 'review_note' => $note, 'updated_at' => now()]);

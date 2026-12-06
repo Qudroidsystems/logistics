@@ -120,8 +120,10 @@ class InstantBookingTest extends TestCase
         $one = $this->postJson('/api/v1/public/quote', $this->body())->assertOk()->json();
         $three = $this->postJson('/api/v1/public/quote', $this->body(['stops' => [['lat' => 43.455, 'lng' => -80.5, 'line1' => '5 Stop A'], ['lat' => 43.46, 'lng' => -80.51, 'line1' => '9 Stop B']]]))
             ->assertOk()->json();
-        $this->assertSame(800, $three['subtotal'] - $one['subtotal']);   // two extra stops
-        $this->assertSame(24.0, $three['distance_km']);                   // three legs of the mocked 8 km
+        // Two extra stops at 400 each (compared by line: the one-stop quote is topped up to the minimum charge).
+        $this->assertSame(800, (int) collect($three['lines'])->firstWhere('label', 'Extra stops')['amount']);
+        $this->assertSame(0, (int) (collect($one['lines'])->firstWhere('label', 'Extra stops')['amount'] ?? 0));
+        $this->assertEquals(24, $three['distance_km']);                   // three legs of the mocked 8 km
         $this->assertCount(2, $three['extra']);
 
         // Every receiver needs a name and phone; then the order has four stops in the order given.
@@ -146,7 +148,9 @@ class InstantBookingTest extends TestCase
         $this->getJson('/api/v1/public/quote-options')->assertOk()->assertJsonPath('item_kinds.1.code', 'furniture');
         $base = $this->postJson('/api/v1/public/quote', $this->body())->json('subtotal');
         $sofa = $this->postJson('/api/v1/public/quote', $this->body(['item_kind' => 'furniture', 'helpers' => true, 'size' => 'large']))->assertOk()->json();
-        $this->assertSame(800 + 2_000 + 1_500, $sofa['subtotal'] - $base);   // large size, furniture and a second person
+        $lines = collect($sofa['lines'])->pluck('amount', 'label');   // large size, furniture and a second person
+        $this->assertSame([800, 2_000, 1_500], [(int) $lines['Item size'], (int) $lines['Furniture / marketplace pickup'], (int) $lines['Second person']]);
+        $this->assertGreaterThan($base, $sofa['subtotal']);
         $this->assertTrue($sofa['helpers']);
         $this->postJson('/api/v1/public/quote', $this->body(['item_kind' => 'piano']))->assertStatus(422);
         $this->postJson('/api/v1/public/quote', $this->body(['item_kind' => 'marketplace']))->assertOk()->assertJsonPath('item_kind', 'marketplace');

@@ -306,6 +306,7 @@ class DispatchService
         if ($d->status !== 'active') return 'driver_not_active';
         if ($d->kyc_status !== 'approved') return 'kyc_not_approved';
         if ($d->restricted) return 'restricted';
+        if (config('background_checks.required_for_dispatch') && ! \App\Modules\Verification\BackgroundChecks\BackgroundCheckService::driverCleared((int) $d->id)) return 'no_background_check';
         if ((int) $d->active_jobs >= (int) $d->max_active_jobs) return 'at_capacity';
         if ($shipment->requires_cod && ! $d->accepts_cod) return 'cod_not_accepted';
         if ($shipment->vehicle_type_id && (int) $d->vehicle_type_id !== (int) $shipment->vehicle_type_id) return 'wrong_vehicle_type';

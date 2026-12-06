@@ -67,6 +67,27 @@
             </x-cb.card>
 
             @if($reviewable)
+            @php
+                $opRow = \Illuminate\Support\Facades\DB::table('operators')->where('public_id', $id)->orWhere('id', ctype_digit((string) $id) ? (int) $id : 0)->first(['id', 'type']);
+                $bgc = $opRow ? rescue(fn () => app(\App\Modules\Verification\BackgroundChecks\BackgroundCheckService::class)->latestForProvider((int) $opRow->id), null, false) : null;
+            @endphp
+            @if($opRow && in_array($opRow->type, ['independent_driver', 'company'], true))
+            <x-cb.card title="Background check" icon="ri-user-search-line" class="mt-3">
+                <div class="small mb-2">
+                    {{ $opRow->type === 'company' ? 'On the owner' : 'On the rider' }}:
+                    @if($bgc)<strong>{{ \App\Modules\Verification\BackgroundChecks\BackgroundCheckService::STATUSES[$bgc->status] ?? $bgc->status }}</strong>@if($bgc->summary) · {{ $bgc->summary }}@endif
+                    @else not started @endif
+                    @if(config('background_checks.required_for_providers')) <span class="badge bg-light text-dark">required before approval</span>@endif
+                </div>
+                @if(! $bgc || in_array($bgc->status, ['cancelled', 'failed', 'consider'], true))
+                <form method="POST" action="{{ route('ops.application.bg', $id) }}">@csrf
+                    <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="consent" value="1" id="bgc" required><label class="form-check-label" for="bgc">They agreed to a check (e.g. the police report they uploaded, or in writing)</label></div>
+                    <button class="btn btn-sm btn-outline-primary">{{ $bgc ? 'Run a new check' : 'Start a check' }}</button>
+                </form>
+                @endif
+                <a class="small" href="{{ route('ops.bg-checks', ['show' => 'all']) }}">Record results in Background checks</a>
+            </x-cb.card>
+            @endif
             <x-cb.card title="Decision" icon="ri-hammer-line" class="mt-3">
                 <form method="POST" action="{{ route('ops.application.decide', $id) }}">@csrf
                     <label class="form-label small">Note (required to send back or reject)</label>

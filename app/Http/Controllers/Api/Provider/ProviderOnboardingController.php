@@ -121,7 +121,7 @@ class ProviderOnboardingController extends Controller
         $op = $this->operatorId($request, self::WRITERS);
 
         return response()->json(DB::table('vehicles as v')->join('vehicle_types as t', 't.id', '=', 'v.vehicle_type_id')->where('v.operator_id', $op)->whereNull('v.deleted_at')
-            ->orderBy('v.id')->get(['v.public_id', 't.code as vehicle_type', 'v.plate', 'v.make', 'v.model', 'v.year', 'v.colour', 'v.status', 'v.insurance_expires_on', 'v.roadworthy_expires_on']));
+            ->orderBy('v.id')->get(['v.id', 'v.public_id', 't.code as vehicle_type', 'v.plate', 'v.make', 'v.model', 'v.year', 'v.colour', 'v.status', 'v.insurance_expires_on', 'v.roadworthy_expires_on']));
     }
 
     public function addVehicle(Request $request)

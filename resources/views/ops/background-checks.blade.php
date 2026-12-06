@@ -10,6 +10,11 @@
         {{ $required ? 'A clear check is required before approving a driver.' : 'Checks are optional (set BACKGROUND_CHECK_REQUIRED=true to require one).' }}
         A clear result is valid for {{ config('background_checks.valid_months') }} months; you get a reminder 30 days before it runs out.
     </div></div>
+    <form method="POST" action="{{ route('ops.driver.bg') }}" class="d-flex flex-wrap gap-2 align-items-center mb-3">@csrf
+        <input name="who" class="form-control" style="max-width: 300px" placeholder="Check an existing driver: email or phone" required maxlength="160">
+        <div class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="consent" value="1" id="bgw" required><label class="form-check-label" for="bgw">They agreed in writing</label></div>
+        <button class="btn btn-outline-primary">Start a check</button>
+    </form>
     <ul class="nav nav-pills mb-3">
         @foreach(['open' => 'Waiting for a result', 'renew' => 'To renew', 'all' => 'All'] as $k => $l)
             <li class="nav-item"><a class="nav-link {{ $filter === $k ? 'active' : '' }}" href="{{ route('ops.bg-checks', ['show' => $k]) }}">{{ $l }}</a></li>
@@ -21,7 +26,7 @@
             <tbody>
             @forelse($rows as $c)
                 <tr>
-                    <td><div class="fw-semibold">{{ $c->name }}</div><div class="small text-muted">{{ $c->email }} {{ $c->phone }}</div><div class="small text-muted">Started {{ \Illuminate\Support\Carbon::parse($c->created_at)->setTimezone($tz)->format('j M Y') }} · {{ $c->provider }}</div></td>
+                    <td><div class="fw-semibold">{{ $c->name }}</div><div class="small text-muted">{{ $c->email }} {{ $c->phone }}</div><div class="small text-muted">{{ $c->driver_application_id ? 'Drive with us applicant' : ($c->subject_operator_id ? 'Provider sign-up: '.$c->subject_name : ($c->company ? 'Driver at '.$c->company : 'Driver')) }}</div><div class="small text-muted">Started {{ \Illuminate\Support\Carbon::parse($c->created_at)->setTimezone($tz)->format('j M Y') }}</div></td>
                     <td><span class="badge {{ $c->status === 'clear' ? 'bg-success' : (in_array($c->status, ['failed', 'consider'], true) ? 'bg-warning text-dark' : 'bg-light text-dark') }}">{{ $statuses[$c->status] ?? $c->status }}</span></td>
                     <td class="small">{{ $c->summary }}
                         @if($c->report_path)<div><a href="{{ route('ops.bg-checks.report', $c->id) }}" target="_blank">Report file</a></div>@endif

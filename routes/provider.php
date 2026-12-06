@@ -31,6 +31,10 @@ Route::middleware('auth')->prefix('provider')->name('provider.')->group(function
     Route::post('/cross-border/lanes/{lane}', [\App\Http\Controllers\Provider\CrossBorderController::class, 'saveLane'])->whereNumber('lane')->name('crossborder.lane.update');
     Route::post('/cross-border/{shipment}/stage', [\App\Http\Controllers\Provider\CrossBorderController::class, 'advance'])->whereNumber('shipment')->name('crossborder.advance');
     Route::get('/cross-border/{shipment}/invoice', [\App\Http\Controllers\Provider\CrossBorderController::class, 'invoice'])->whereNumber('shipment')->name('crossborder.invoice');
+    Route::get('/background-checks', [\App\Http\Controllers\Provider\BackgroundChecksController::class, 'index'])->name('bg');
+    Route::post('/background-checks/drivers/{driver}', [\App\Http\Controllers\Provider\BackgroundChecksController::class, 'open'])->whereNumber('driver')->name('bg.open');
+    Route::post('/background-checks/{check}', [\App\Http\Controllers\Provider\BackgroundChecksController::class, 'record'])->whereNumber('check')->name('bg.record');
+    Route::get('/background-checks/{check}/report', [\App\Http\Controllers\Provider\BackgroundChecksController::class, 'report'])->whereNumber('check')->name('bg.report');
     Route::get('/warehouse', [\App\Http\Controllers\Provider\WarehouseController::class, 'index'])->name('warehouse');
     Route::get('/warehouse/export', [\App\Http\Controllers\Provider\WarehouseController::class, 'export'])->name('warehouse.export');
     Route::post('/warehouse/warehouses', [\App\Http\Controllers\Provider\WarehouseController::class, 'saveWarehouse'])->name('warehouse.store');

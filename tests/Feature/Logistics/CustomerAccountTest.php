@@ -103,6 +103,6 @@ class CustomerAccountTest extends TestCase
         $this->seedFoundation();
         $c = $this->customer();
         $this->actingAs($c)->get('/account/wallet')->assertOk()->assertSee('Add money');
-        $this->actingAs($c)->post('/account/wallet/top-up', ['amount_naira' => 5])->assertSessionHasErrors('amount_naira');
+        $this->actingAs($c)->post('/account/wallet/top-up', ['amount_naira' => 5])->assertSessionHas('error');   // below the minimum top-up
     }
 }

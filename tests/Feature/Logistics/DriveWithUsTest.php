@@ -100,7 +100,7 @@ class DriveWithUsTest extends TestCase
         $this->actingAs($this->staff)->post("/ops/driver-applications/{$a->id}/decline", ['note' => 'We need drivers with a car right now.', 'tell' => '1'])->assertSessionHas('success');
         $this->assertSame('declined', DB::table('driver_applications')->where('id', $a->id)->value('status'));
         Bus::assertDispatched(SendPlainEmail::class, fn ($j) => $j->to === 'sam@example.test');
-        $this->get(route('drive.status', $a->public_id))->assertOk()->assertSee("can't go ahead", false);
+        $this->get(route('drive.status', $a->public_id))->assertOk()->assertSee("can't go ahead");
     }
 
     public function test_closed_when_no_fleet_is_set(): void

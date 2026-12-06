@@ -3,7 +3,10 @@
 @section('content')
 @php $label = fn ($r) => ucwords(str_replace('_', ' ', $r)); @endphp
 <div class="main-content"><div class="page-content"><div class="container-fluid">
-    <x-cb.hero title="Team" icon="ri-team-line" subtitle="People who work for {{ $op->display_name }}." :back="route('provider.dashboard')" back-label="Dashboard" />
+    <x-cb.hero title="Team" icon="ri-team-line" subtitle="People who work for {{ $op->display_name }}." :back="route('provider.dashboard')" back-label="Dashboard">
+        @if($manageable)<x-slot:actions><a class="cb-hero-btn" href="{{ route('provider.bg') }}"><i class="ri-user-search-line"></i> Background checks</a></x-slot:actions>
+        @endif
+    </x-cb.hero>
     @include('provider._flash')
 
     <div class="row g-3">

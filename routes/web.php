@@ -85,8 +85,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('roles/bulk-remove-users', [RoleController::class, 'bulkRemoveUsers'])->name('roles.bulkremoveusers');
     Route::get('/roles/{role}/users', [RoleController::class, 'getRoleUsers'])->name('roles.users');
-    Route::resource('roles', RoleController::class);
-    Route::resource('permissions', PermissionController::class);
+    // Roles and permissions are created and edited in pop-ups on their list pages; there are no separate create/edit pages.
+    Route::resource('roles', RoleController::class)->except(['create', 'edit']);
+    Route::resource('permissions', PermissionController::class)->except(['create', 'show', 'edit']);
     Route::get('/adduser/{id}', [RoleController::class, 'adduser'])->name('roles.adduser');
     Route::post('/updateuserrole', [RoleController::class, 'updateuserrole'])->name('roles.updateuserrole');
     Route::delete('roles/removeuserrole/{userid}/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');

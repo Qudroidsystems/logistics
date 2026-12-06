@@ -72,6 +72,8 @@ Route::middleware('auth')->prefix('ops')->name('ops.')->group(function () {
     Route::get('/driver-applications/{application}/files/{kind}', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'file'])->whereNumber('application')->name('driver-app.file');
     Route::post('/driver-applications/{application}/approve', [\App\Http\Controllers\Admin\DriverApplicationsController::class, 'approve'])->whereNumber('application')->name('driver-app.approve');
     Route::post('/driver-applications/{application}/background-check', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'open'])->whereNumber('application')->name('driver-app.bg');
+    Route::post('/applications/{operator}/background-check', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'openProvider'])->middleware('marketplace')->name('application.bg');
+    Route::post('/background-checks/driver', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'openDriver'])->name('driver.bg');
     Route::get('/background-checks', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'index'])->name('bg-checks');
     Route::post('/background-checks/{check}', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'record'])->whereNumber('check')->name('bg-checks.record');
     Route::get('/background-checks/{check}/report', [\App\Http\Controllers\Admin\BackgroundChecksController::class, 'report'])->whereNumber('check')->name('bg-checks.report');

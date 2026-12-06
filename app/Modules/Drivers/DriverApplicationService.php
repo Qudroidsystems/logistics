@@ -177,6 +177,8 @@ class DriverApplicationService
 
             return [$profileId, (int) $user->id, $isNew];
         });
+        // The applicant's background check now belongs to their driver profile.
+        rescue(fn () => app(\App\Modules\Verification\BackgroundChecks\BackgroundCheckService::class)->linkApplication($id, (int) $profileId, (int) $userId), null, false);
 
         $this->notifications->notify($userId, 'driver.application_approved', ['fleet' => (string) DB::table('operators')->where('id', $opId)->value('display_name')], '/driver');
         if ($isNew) {

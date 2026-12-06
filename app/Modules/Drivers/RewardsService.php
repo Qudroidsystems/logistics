@@ -69,8 +69,8 @@ class RewardsService
             ->get()->map(function ($c) {
                 $p = DB::table('incentive_progress')->where('campaign_id', $c->id)->selectRaw('count(*) n, coalesce(sum(earned),0) earned, count(*) filter (where earned > 0) winners')->first();
 
-                return (array) $c + ['criteria' => json_decode($c->criteria, true), 'drivers' => (int) $p->n, 'paid' => (int) $p->earned, 'winners' => (int) $p->winners,
-                    'running' => $c->active && now()->between($c->valid_from, $c->valid_to)];
+                return array_merge((array) $c, ['criteria' => json_decode($c->criteria, true) ?: [], 'drivers' => (int) $p->n, 'paid' => (int) $p->earned, 'winners' => (int) $p->winners,
+                    'running' => $c->active && now()->between($c->valid_from, $c->valid_to)]);
             })->all();
     }
 

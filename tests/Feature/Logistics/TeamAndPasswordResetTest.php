@@ -110,8 +110,8 @@ class TeamAndPasswordResetTest extends TestCase
 
         Sanctum::actingAs($existing);
         $list = $this->getJson('/api/v1/team/invitations')->assertOk();
-        $this->assertCount(1, $list->json());
-        $this->postJson('/api/v1/team/invitations/accept', ['invitation' => $list->json('0.public_id')])->assertOk();
+        $this->assertCount(1, $list->json('invitations'));
+        $this->postJson('/api/v1/team/invitations/accept', ['invitation' => $list->json('invitations.0.public_id')])->assertOk();
     }
 
     public function test_inviting_rules_are_enforced(): void

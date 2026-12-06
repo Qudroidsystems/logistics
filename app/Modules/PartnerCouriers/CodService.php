@@ -131,7 +131,6 @@ class CodService
             ->limit(500)->get(['s.id', 's.order_id', DB::raw("(a.terms->>'cod_collect')::bigint AS collect")]);
         foreach ($rows as $row) {
             DB::table('shipments')->where('id', $row->id)->update(['requires_cod' => true, 'cod_amount' => (int) $row->collect, 'updated_at' => now()]);
-            DB::table('orders')->where('id', $row->order_id)->update(['cod_amount' => (int) $row->collect, 'updated_at' => now()]);
         }
 
         return $rows->count();

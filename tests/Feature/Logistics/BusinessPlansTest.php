@@ -61,6 +61,7 @@ class BusinessPlansTest extends TestCase
 
     public function test_the_fee_comes_from_the_wallet_and_deliveries_are_included(): void
     {
+        config(['booking.sales_email' => 'sales@example.test']);
         $this->get('/business')->assertOk()->assertSee('Starter')->assertSee('Talk to us');
         try {
             $this->plans->subscribe($this->biz->id, 'starter');
