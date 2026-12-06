@@ -676,6 +676,9 @@
 <script src="{{ asset('theme/layouts/assets/libs/simplebar/simplebar.min.js') }}"></script>
 <script src="{{ asset('theme/layouts/assets/js/plugins.js') }}"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+{{-- Actions without a full page reload: forms are sent in the background and the page updates in place. --}}
+<script src="{{ asset('js/vendor/idiomorph.min.js') }}"></script>
+<script src="{{ asset('js/async-forms.js') }}?v={{ @filemtime(public_path('js/async-forms.js')) }}"></script>
 
 <script>
 (function () {

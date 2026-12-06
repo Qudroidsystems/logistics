@@ -38,6 +38,8 @@ class NotificationController extends Controller
                 'read'  => (bool) $n->read_at,
                 'time'  => $n->created_at->diffForHumans(),
                 'url'   => route('notifications.open', $n->id),
+                // The page it is about, so an open copy of that page can update itself.
+                'target' => $n->data['url'] ?? null,
             ]),
         ]);
     }

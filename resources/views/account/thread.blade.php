@@ -7,6 +7,7 @@
         <x-slot:pills><span class="cb-meta-pill">{{ $t->status }}</span></x-slot:pills>
     </x-cb.hero>
     @include('account._flash')
+    <div data-live-refresh="10" hidden></div>
     <div class="row g-3">
         <div class="col-lg-8">
             @include('negotiation._messages', ['messages' => $messages, 'me' => $me, 'naira' => $naira])

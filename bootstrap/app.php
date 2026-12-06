@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Who is acting, for the data-change audit trail; then two-step sign-in where it is required.
         $middleware->web(append: [\App\Http\Middleware\AuditContext::class, \App\Http\Middleware\RequireTwoFactor::class]);
 
+        // Forms sent in the background (public/js/async-forms.js): their redirect comes back as JSON. Outermost, so it
+        // also sees sign-in and password-change redirects, and keeps the session cookie.
+        $middleware->web(prepend: [\App\Http\Middleware\AsyncForms::class]);
+
         // Browser security headers on every web page (HSTS, no framing by other sites, no MIME sniffing).
         $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
         $middleware->api(append: [\App\Http\Middleware\AuditContext::class]);

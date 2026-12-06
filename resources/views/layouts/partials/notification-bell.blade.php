@@ -47,7 +47,42 @@
         await fetch(READALL, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => {});
         load();
     });
-    // Refresh the badge every 2 minutes while the page is open.
-    setInterval(() => { if (!document.hidden) fetch(FEED, { headers: { Accept: 'application/json' } }).then(r => r.json()).then(j => setCount(j.unread || 0)).catch(() => {}); }, 120000);
+    // Live: check every 15 seconds while the tab is visible (and at once when it comes back). A new notification
+    // updates the badge, pops up a notice to open it, and refreshes this page in place if it is about this page
+    // (a new message in the conversation on screen, a new request on the requests list...).
+    let seen = null, checking = false;
+    function samePage(target) {
+        if (!target) return false;
+        try {
+            const u = new URL(target, location.href);
+            return u.origin === location.origin && (u.pathname === location.pathname || location.pathname.startsWith(u.pathname + '/') || u.pathname.startsWith(location.pathname + '/'));
+        } catch (e) { return false; }
+    }
+    async function check() {
+        if (document.hidden || checking) return;
+        checking = true;
+        try {
+            const j = await fetch(FEED, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null);
+            if (!j) return;
+            setCount(j.unread || 0);
+            const items = j.items || [];
+            if (seen !== null) {
+                const fresh = items.filter(n => !n.read && !seen.has(n.id));
+                fresh.slice(0, 3).reverse().forEach(n => window.asyncNotice ? window.asyncNotice(n.title + (n.body ? ': ' + n.body : ''), n.url) : null);
+                if (fresh.length) {
+                    if (dd.style.display !== 'none') load();
+                    if (fresh.some(n => samePage(n.target)) && window.asyncRefresh) window.asyncRefresh();
+                    document.dispatchEvent(new CustomEvent('live:notifications', { detail: fresh }));
+                }
+            }
+            seen = new Set(items.map(n => n.id));
+        } catch (e) {
+        } finally {
+            checking = false;
+        }
+    }
+    check();
+    setInterval(check, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
 </script>

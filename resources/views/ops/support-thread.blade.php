@@ -4,6 +4,7 @@
 <div class="main-content"><div class="page-content"><div class="container-fluid">
     <x-cb.hero :title="$ticket->subject ?: 'Help request'" icon="ri-customer-service-2-line" :subtitle="$ticket->number.' · '.($statuses[$ticket->status] ?? $ticket->status).' · '.ucfirst($ticket->priority).' priority'" :back="route('ops.support')" back-label="Support" />
     @include('ops._flash')
+    <div data-live-refresh="10" hidden></div>
     <div class="row g-3">
         <div class="col-xl-8">
             @foreach($messages as $m)

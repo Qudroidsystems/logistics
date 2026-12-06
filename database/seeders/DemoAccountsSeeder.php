@@ -15,7 +15,8 @@ use Spatie\Permission\Models\Role;
  *
  *   php artisan db:seed --class=DemoAccountsSeeder
  *
- * All accounts use the password in DEMO_PASSWORD (default "Demo@12345") and @demo.test emails.
+ * All accounts use the password in DEMO_PASSWORD (default "Demo@12345") and @demo.test emails. Every demo person and
+ * business starts with DEMO_WALLET_AMOUNT (default 50,000) in their wallet.
  * Phone sign-in works too: each account's number is shown in the table this prints.
  * Safe to run more than once. Refuses to run in production unless DEMO_SEED_IN_PRODUCTION=true.
  * Run the normal seeders first (php artisan db:seed).
@@ -24,6 +25,9 @@ class DemoAccountsSeeder extends Seeder
 {
     private string $password;
     private array $made = [];
+
+    /** User ids that get the demo wallet money. */
+    private array $people = [];
 
     public function run(): void
     {
@@ -127,7 +131,40 @@ class DemoAccountsSeeder extends Seeder
             $this->note('Customer', 'Customer', $u, 'Customer app, or /account on the web');
         }
 
+        $this->fund(array_keys($this->people), [$company, $rider, $shopper, $franchise, $shopOp]);
         $this->print($company);
+    }
+
+    /**
+     * Demo money (DEMO_WALLET_AMOUNT, default 50,000 in the region's currency) in every demo person's wallet and in
+     * each demo business's wallet, posted through the ledger like a top-up so the books still balance. Given once:
+     * running the seeder again does not top wallets back up.
+     */
+    private function fund(array $userIds, array $operatorIds): void
+    {
+        $amount = (int) round((float) env('DEMO_WALLET_AMOUNT', 50000) * 100);
+        if ($amount <= 0) {
+            return;
+        }
+        $ledger = app(\App\Modules\Payments\Ledger\LedgerPoster::class);
+        $accounts = app(\App\Modules\Payments\Ledger\AccountResolver::class);
+        $wallets = app(\App\Modules\Payments\WalletService::class);
+        $clearing = $accounts->platform('gateway_clearing');
+
+        $give = function (string $key, int $account, string $what) use ($ledger, $clearing, $amount) {
+            $ledger->post($key, ['operator_id' => 1, 'kind' => 'topup', 'description' => "Demo money ({$what})"], [
+                ['account_id' => $clearing, 'direction' => 'debit', 'amount' => $amount],
+                ['account_id' => $account, 'direction' => 'credit', 'amount' => $amount],
+            ]);
+        };
+        foreach ($userIds as $id) {
+            $wallets->ensureWallet((int) $id);
+            $give("demo-wallet-user-{$id}", $accounts->wallet('customer', (int) $id, 1), 'personal wallet');
+        }
+        foreach (array_unique($operatorIds) as $op) {
+            $give("demo-wallet-operator-{$op}", $accounts->wallet('operator', (int) $op, (int) $op), 'business wallet');
+        }
+        $this->command?->info('Demo wallets: '.\App\Support\Money::whole($amount).' each for '.count($userIds).' people and '.count(array_unique($operatorIds)).' businesses.');
     }
 
     // ------------------------------------------------------------------ helpers
@@ -239,6 +276,7 @@ class DemoAccountsSeeder extends Seeder
     private function note(string $group, string $role, User $u, string $where): void
     {
         $this->made[] = [$group, $role, $u->email, $u->phone_number ?? '', $where];
+        $this->people[$u->id] = true;
     }
 
     private function print(int $companyId): void

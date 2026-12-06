@@ -7,6 +7,7 @@
         @endif
     </x-cb.hero>
     @include('account._flash')
+    <div data-live-refresh="10" hidden></div>
     <div class="row justify-content-center"><div class="col-xl-7 col-lg-9">
         @foreach($messages as $m)
             <div class="d-flex {{ $m['mine'] ? 'justify-content-end' : '' }} mb-2">
