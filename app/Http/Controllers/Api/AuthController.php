@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Identity\Security\BiometricKeys;
 use App\Modules\Identity\Security\TwoFactorService;
 use App\Services\Activity\ActivityLogger;
 use Illuminate\Http\Request;
@@ -128,6 +129,55 @@ class AuthController extends Controller
         return $this->session($user, $device);
     }
 
+    // ---------------------------------------------------------------- fingerprint / Face ID
+
+    /**
+     * Turns on fingerprint / Face ID sign-in for this phone. Called by a signed-in app; the phone stores the key behind
+     * its biometric check. Two-step sign-in is not asked again on this phone: the key itself proves it is the phone
+     * that passed it, and the fingerprint or face proves the person.
+     */
+    public function biometricEnable(Request $request, BiometricKeys $keys)
+    {
+        $d = $request->validate(['device_id' => 'required|string|min:8|max:64', 'device_name' => 'nullable|string|max:60']);
+        $key = $keys->enable($request->user(), $d['device_id'], $d['device_name'] ?? null);
+        ActivityLogger::log($request->user()->id, 'biometric_enabled', 'Fingerprint / Face ID sign-in turned on ('.($d['device_name'] ?? 'app').')');
+
+        return response()->json(['key' => $key], 201);
+    }
+
+    public function biometricDisable(Request $request, BiometricKeys $keys)
+    {
+        $d = $request->validate(['device_id' => 'required|string|max:64']);
+        $keys->disable($request->user(), $d['device_id']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Sign-in with the key the phone released after a fingerprint or face check. Returns a session and the next key. */
+    public function biometricLogin(Request $request, BiometricKeys $keys)
+    {
+        $d = $request->validate(['key' => 'required|string|max:200', 'device_id' => 'required|string|max:64', 'device_name' => 'nullable|string|max:60']);
+        $limit = 'api-bio:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($limit, 10)) {
+            return response()->json(['error' => 'too_many_attempts', 'message' => 'Too many attempts. Try again in '.RateLimiter::availableIn($limit).' seconds.'], 429);
+        }
+        $hit = $keys->use($d['key'], $d['device_id']);
+        if (! $hit) {
+            RateLimiter::hit($limit, 60);
+
+            return response()->json(['error' => 'biometric_invalid', 'message' => 'Sign in with your password this time, then turn fingerprint sign-in back on.'], 401);
+        }
+        [$user, $next] = $hit;
+        if ($user->is_disabled || ! in_array($user->status ?? 'active', ['active'], true)) {
+            $keys->disableAll($user->id);
+
+            return response()->json(['error' => 'account_disabled', 'message' => 'This account is not active. Contact support.'], 403);
+        }
+        ActivityLogger::log($user->id, 'login', 'Signed in with fingerprint / Face ID ('.($d['device_name'] ?? 'app').')');
+
+        return response()->json(['biometric_key' => $next] + $this->signedIn($user, $d['device_name'] ?? 'app'));
+    }
+
     public function me(Request $request)
     {
         return response()->json($this->profile($request->user()));
@@ -140,10 +190,11 @@ class AuthController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** Sign out everywhere, for a lost phone. */
+    /** Sign out everywhere, for a lost phone. Fingerprint / Face ID sign-in stops working on every phone too. */
     public function logoutAll(Request $request)
     {
         $request->user()->tokens()->delete();
+        app(BiometricKeys::class)->disableAll($request->user()->id);
 
         return response()->json(['ok' => true]);
     }

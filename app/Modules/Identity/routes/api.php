@@ -15,6 +15,7 @@ Route::prefix('v1/auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
     Route::post('/two-factor', [AuthController::class, 'twoFactor'])->middleware('throttle:20,1');
+    Route::post('/biometric/login', [AuthController::class, 'biometricLogin'])->middleware('throttle:20,1');
     Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:10,1');
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
@@ -22,6 +23,8 @@ Route::prefix('v1/auth')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+        Route::post('/biometric', [AuthController::class, 'biometricEnable'])->middleware('throttle:10,1');
+        Route::post('/biometric/disable', [AuthController::class, 'biometricDisable']);
         // Deleting the account (app stores require it in-app).
         Route::get('/delete-account/check', [\App\Http\Controllers\AccountDeletionController::class, 'apiCheck']);
         Route::post('/delete-account', [\App\Http\Controllers\AccountDeletionController::class, 'apiDestroy'])->middleware('throttle:5,1');
