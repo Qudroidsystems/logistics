@@ -50,6 +50,19 @@ class ProviderRequestsTest extends TestCase
         $this->actingAs($other)->get("/provider/requests/{$this->request}")->assertNotFound();
     }
 
+    public function test_the_new_request_notification_opens_the_request(): void
+    {
+        $link = (string) json_decode((string) DB::table('notifications')->where('notifiable_id', $this->owner->id)->where('type', 'request.invited')->value('data'), true)['url'];
+        $this->assertSame("/provider/requests/{$this->request}", $link);
+        $this->actingAs($this->owner)->get($link)->assertOk()->assertSee('Box of books');
+
+        // Links sent before the fix carried the internal number: they still lead to the request.
+        $id = (int) DB::table('service_requests')->value('id');
+        $this->actingAs($this->owner)->get("/provider/requests/{$id}")->assertRedirect("/provider/requests/{$this->request}");
+        [, $other] = $this->makeProvider('company', 'Rival Haulage');
+        $this->actingAs($other)->get("/provider/requests/{$id}")->assertNotFound();
+    }
+
     public function test_offer_counter_and_accept(): void
     {
         $res = $this->actingAs($this->owner)->post("/provider/requests/{$this->request}/offer", ['price_naira' => 3000, 'message' => 'Can do today']);

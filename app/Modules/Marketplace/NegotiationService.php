@@ -71,8 +71,9 @@ class NegotiationService
         ]);
 
         return DB::transaction(function () use ($customerId, $d, $route, $visibility, $operatorIds, $isTest, $extra, $rider, $reference) {
+            $publicId = (string) Str::ulid();
             $id = DB::table('service_requests')->insertGetId([
-                'public_id' => (string) Str::ulid(), 'customer_id' => $customerId, 'type' => $d['type'], 'service_type_id' => $d['service_type_id'],
+                'public_id' => $publicId, 'customer_id' => $customerId, 'type' => $d['type'], 'service_type_id' => $d['service_type_id'],
                 'stops' => json_encode(['pickup' => $d['pickup'], 'dropoff' => $d['dropoff'], 'city_id' => $d['city_id']] + ($extra ? ['extra' => $extra] : [])),
                 'packages' => json_encode(['items' => $d['packages'] ?? [], 'errand' => $d['errand'] ?? null, 'vehicle_type_id' => $d['vehicle_type_id'] ?? null] + (($d['cod_amount'] ?? 0) > 0 ? ['cod_amount' => (int) $d['cod_amount']] : [])),
                 'distance_m' => $route['distance_m'], 'route_duration_s' => isset($route['duration_s']) ? (int) $route['duration_s'] : null,
@@ -87,7 +88,7 @@ class NegotiationService
             $targets = $visibility === 'open' ? $this->matchProviders((int) $d['service_type_id'], self::OPEN_REQUEST_FANOUT) : $operatorIds;
             foreach (array_unique($targets) as $op) {
                 DB::table('request_invitations')->insertOrIgnore(['request_id' => $id, 'operator_id' => $op, 'status' => 'sent', 'created_at' => now(), 'updated_at' => now()]);
-                app(\App\Modules\Notifications\NotificationService::class)->notifyOperator((int) $op, 'request.invited', ['type' => $d['type']], "/provider/requests/{$id}");
+                app(\App\Modules\Notifications\NotificationService::class)->notifyOperator((int) $op, 'request.invited', ['type' => $d['type']], "/provider/requests/{$publicId}");
             }
 
             return $id;

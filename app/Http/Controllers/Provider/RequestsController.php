@@ -44,6 +44,14 @@ class RequestsController extends WorkspaceController
         $req = DB::table('service_requests as r')->join('request_invitations as i', function ($j) use ($op) {
             $j->on('i.request_id', '=', 'r.id')->where('i.operator_id', '=', $op->id);
         })->where('r.public_id', $serviceRequest)->first(['r.*', 'i.status as invitation']);
+        // Notifications sent before 6 Dec 2026 linked to the internal number: send those to the proper address.
+        if (! $req && ctype_digit($serviceRequest)) {
+            $publicId = DB::table('service_requests as r')->join('request_invitations as i', 'i.request_id', '=', 'r.id')
+                ->where('i.operator_id', $op->id)->where('r.id', (int) $serviceRequest)->value('r.public_id');
+            if ($publicId) {
+                return redirect()->route('provider.request', $publicId);
+            }
+        }
         abort_unless($req, 404);
 
         if ($req->invitation === 'sent') {
